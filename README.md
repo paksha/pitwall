@@ -55,7 +55,7 @@ covers the entire selected turn, including activity outside the filter.
   single endpoint count as sequential.
 - **Unaccounted** is elapsed minus coverage. Its cause remains unknown.
 
-The timeline uses completed tool items with explicit timestamps. Command
+The timeline uses completed tool items with explicit timestamps. Shell command
 rows can include scheduling overhead. Tool wrappers can contain multiple
 operations. Missing results, conflicting items and open turns can leave
 metrics unknown. A tool outside the recorded turn window or missing an

@@ -152,6 +152,7 @@ function timeline(turn) {
   axis.append(element("small", "Turn offset"), ticks);
   chart.append(axis);
   for (const s of turn.spans) {
+    const label = s.category === "Command" ? "Shell command" : s.category;
     const lane = element("button", null, "lane");
     const track = element("span", null, "interval");
     if (s.start != null && s.end != null && s.end >= s.start && s.start >= 0) {
@@ -163,7 +164,7 @@ function timeline(turn) {
     } else {
       track.textContent = "Interval unavailable";
     }
-    const evidence = s.category + " · line " + s.line + " · start " + elapsed(s.start)
+    const evidence = label + " · line " + s.line + " · start " + elapsed(s.start)
       + " · end " + elapsed(s.end) + " · duration " + elapsed(s.duration);
     lane.title = evidence;
     lane.onclick = () => {
@@ -171,7 +172,7 @@ function timeline(turn) {
       lane.classList.add("selected");
       info.textContent = evidence;
     };
-    lane.append(element("span", s.category), track, element("span", elapsed(s.duration)));
+    lane.append(element("span", label), track, element("span", elapsed(s.duration)));
     chart.append(lane);
   }
   viewport.append(chart);

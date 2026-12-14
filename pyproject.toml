@@ -5,6 +5,7 @@ description = "A local profiler for Codex"
 requires-python = ">=3.13"
 dependencies = [
     "backports.zstd>=1.0",
+    "duckdb>=1.4,<2",
     "pydantic>=2,<3",
 ]
 

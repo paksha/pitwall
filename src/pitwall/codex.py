@@ -1,10 +1,13 @@
 """Translate Codex field names into a small set of accounting observations."""
 
+import hashlib
+from pathlib import Path
+
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
-from .discovery import SessionFile
+from .discovery import SessionFile, discover
 from .models import Observation, Session, Tokens
-from .reader import read_lines
+from .reader import UnreadableFile, read_lines
 
 
 def _text(value) -> str | None:
@@ -59,6 +62,9 @@ def parse(source: SessionFile) -> Session:
             if session.id and identity != session.id:
                 return Session()
             session.id = identity
+            cwd = _text(p.get("cwd"))
+            if cwd:
+                session.project_id = hashlib.sha256(cwd.encode(errors="surrogatepass")).hexdigest()
             session.version = _text(p.get("cli_version"))
         elif kind == "task_started":
             turn, model = _text(p.get("turn_id")), None
@@ -102,3 +108,37 @@ def parse(source: SessionFile) -> Session:
                 timestamp=_text(record.get("timestamp")), check=check,
             ))
     return session
+
+
+def session_titles(home: Path):
+    """Yield title updates in file order so the last valid title wins."""
+    path = home / "session_index.jsonl"
+    if path.is_symlink() or not path.is_file():
+        return
+    try:
+        for line in read_lines(SessionFile(path, archived=False)):
+            record = line.record or {}
+            identity = _text(record.get("id"))
+            title = _text(record.get("thread_name"))
+            if identity and title:
+                yield identity, title
+    except UnreadableFile:
+        return
+
+
+def project_names(home: Path):
+    """Read only the metadata header, including for compressed archive files."""
+    try:
+        for source in discover(home):
+            try:
+                first = next(read_lines(source), None)
+            except UnreadableFile:
+                continue
+            if not first or not first.record or first.record.get("type") != "session_meta":
+                continue
+            payload = first.record.get("payload")
+            cwd = _text(payload.get("cwd")) if isinstance(payload, dict) else None
+            if cwd and Path(cwd).name:
+                yield cwd, Path(cwd).name
+    except OSError:
+        return  # A snapshot can outlive the source directory.

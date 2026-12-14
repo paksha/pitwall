@@ -2,6 +2,44 @@
 
 [Design](DESIGN.md) · [Implementation roadmap](ROADMAP.md)
 
+## Interactive report
+
+Run these commands after installing uv or upgrading from the first index format.
+
+```sh
+uv run pitwall reindex
+uv run pitwall report
+```
+
+Open `pitwall-report.html` in a browser. Plotly and the snapshot are embedded
+so it works offline. Use `--output name.html` to choose a different file.
+Keep the HTML private. It contains the entire measurement history even
+when the screen shows one week. Git ignores the default filename.
+
+For a named report, run `uv run pitwall report --show-names`. This writes
+`pitwall-report-private.html` and leaves the default report unchanged.
+Titles come from the latest valid entries in `session_index.jsonl`. Project
+labels use only the directory name from each session header. Missing names
+fall back to aliases. Rerun the command after a rename without reindexing.
+
+**The private HTML embeds names for all indexed measurements.** Titles can
+include sensitive text. Neither lookup writes names to DuckDB. Git ignores
+both default filenames. Keep custom output files out of version control.
+
+1. Start with the seven UTC calendar days ending on the index date.
+   Choose **All history** to compare totals with `pitwall usage`.
+2. Filter by project or model. A project alias represents the initial
+   working directory recorded for a session. Subdirectories and separate
+   checkouts may therefore have different aliases.
+3. Choose a metric above the chart to rank sessions and turns. Expand a
+   session, then a turn to inspect source line numbers, recorded or inferred
+   models, and response or counter measurements.
+
+Turn numbers count turns with usage in source order. Measurements without
+a turn ID are grouped under **Unknown turn**. Undated measurements appear
+in All history and are omitted from the daily chart. Partial sessions
+contribute only their usable measurements. Run both commands again to refresh.
+
 ## Inventory
 
 With uv installed, run these commands from the repository root. The first

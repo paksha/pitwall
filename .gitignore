@@ -11,3 +11,6 @@ build/
 *.duckdb
 *.duckdb.wal
 *.duckdb.tmp/
+
+pitwall-report.html
+pitwall-report-private.html

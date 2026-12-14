@@ -1,0 +1,16 @@
+[project]
+name = "pitwall"
+version = "0.1.0"
+description = "A local profiler for Codex"
+requires-python = ">=3.13"
+dependencies = ["backports.zstd>=1.0"]
+
+[project.scripts]
+pitwall = "pitwall.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["uv_build>=0.9,<0.14"]
+build-backend = "uv_build"

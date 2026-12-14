@@ -1,0 +1,31 @@
+name: Pitwall checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@v7
+      - name: Install locked dependencies
+        run: uv sync --locked --no-install-project
+      - name: Build and install the wheel
+        run: |
+          uv build --wheel
+          uv pip install --no-deps dist/*.whl
+      - name: Run tests against the installed package
+        run: .venv/bin/python -m pytest -q
+      - name: Generate the offline demo
+        run: |
+          .venv/bin/pitwall demo
+          test -s pitwall-demo.html

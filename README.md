@@ -2,6 +2,25 @@
 
 [Design](DESIGN.md) · [Implementation roadmap](ROADMAP.md)
 
+## Try Pitwall with synthetic data
+
+From the checkout, run `uv run --locked pitwall demo` and open
+`pitwall-demo.html`. The first run may download Python and dependencies.
+After setup, `uv run --offline --locked pitwall demo` works offline.
+The demo builds a temporary index from five synthetic sessions, independently
+of your local Codex history.
+
+- Expand **Profile parallel tests → Turn 1**. Two commands overlap for ten
+  seconds. The 35-second turn contains 40 tool-seconds and five seconds
+  outside the recorded intervals.
+- Select **Review a cached module** to inspect the cache rate. Compare it
+  with the legacy session, whose model attribution is unknown.
+- Open **Import health** to find the unknown event and rejected measurement
+  planted in **Investigate missing counters**.
+
+On pull requests and pushes to main, GitHub Actions builds the Python wheel,
+installs it alongside locked dependencies, runs pytest and generates the demo.
+
 ## Interactive report
 
 Run these commands after installing uv or upgrading the index format.

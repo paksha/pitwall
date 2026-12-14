@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {rows, coverage, indexed, names, timings, health} = JSON.parse($("snapshot").textContent);
+const {rows, coverage, indexed, names, timings, health, demo} = JSON.parse($("snapshot").textContent);
 // Use aliases for grouping and selection even when two names are identical.
 const projectLabel = key => names?.projects[key] || key;
 const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
@@ -279,8 +279,9 @@ function period() {
   render();
 }
 
-$("stamp").textContent = (names ? "Private · " : "") + "Indexed " + indexed;
-if (names) document.title = "Private · " + document.title;
+const prefix = demo ? "Synthetic demo · " : names ? "Private · " : "";
+$("stamp").textContent = prefix + "Indexed " + indexed;
+document.title = prefix + document.title;
 $("coverage").textContent = coverage.usable + " of " + coverage.sessions +
   " sessions with usage · " + coverage.partial + " partial";
 for (const key of ["model", "project"]) {

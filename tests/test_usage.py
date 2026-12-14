@@ -164,3 +164,29 @@ def test_preexisting_usage_cannot_be_assigned_to_first_turn(tmp_path):
     result = ledger(tmp_path, response(counts(), thread_token_usage=counts(2000)))
     assert result.issues == {"response running total mismatch"}
     assert result.rows[0].tokens.total == 1100
+
+
+@pytest.mark.parametrize("field,value", [
+    ("input_tokens", "1000"),
+    ("output_tokens", 100.0),
+    ("total_tokens", None),
+    ("cache_write_input_tokens", False),
+    ("cache_write_input_tokens", 0.0),
+    ("reasoning_output_tokens", 101),
+])
+def test_strict_counter_types(tmp_path, field, value):
+    result = ledger(tmp_path, response(counts() | {field: value}))
+    assert result.issues and not result.rows
+
+
+def test_optional_counts_and_new_fields(tmp_path):
+    usage = {"input_tokens": 1000, "cached_input_tokens": 800,
+             "output_tokens": 100, "new_field": "secret"}
+    result = ledger(tmp_path, snapshot(usage))
+    assert not result.issues
+    assert result.rows[0].tokens == Tokens(1000, 800, 100)
+
+
+def test_validation_errors_stay_private(tmp_path):
+    write(tmp_path, response(counts() | {"input_tokens": "secret-token"}))
+    assert "Total processed: unknown" in cli(tmp_path)

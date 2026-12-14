@@ -3,7 +3,10 @@ name = "pitwall"
 version = "0.1.0"
 description = "A local profiler for Codex"
 requires-python = ">=3.13"
-dependencies = ["backports.zstd>=1.0"]
+dependencies = [
+    "backports.zstd>=1.0",
+    "pydantic>=2,<3",
+]
 
 [project.scripts]
 pitwall = "pitwall.cli:main"

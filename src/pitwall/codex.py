@@ -1,5 +1,7 @@
 """Translate Codex field names into a small set of accounting observations."""
 
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
+
 from .discovery import SessionFile
 from .models import Observation, Session, Tokens
 from .reader import UnreadableFile, read_lines
@@ -9,21 +11,27 @@ def _text(value) -> str | None:
     return value if isinstance(value, str) and value.strip() else None
 
 
-def _tokens(data) -> Tokens:
-    if not isinstance(data, dict):
-        raise ValueError
-    fields = ("input_tokens", "cached_input_tokens", "output_tokens")
-    if any(type(data.get(k)) is not int for k in fields):
-        raise ValueError
-    tokens = Tokens(*(data[k] for k in fields))
-    total = data.get("total_tokens", tokens.total)
-    reasoning = data.get("reasoning_output_tokens", 0)
-    if (
-            type(total) is not int or total != tokens.total
-            or type(reasoning) is not int or not 0 <= reasoning <= tokens.output
-            or data.get("cache_write_input_tokens", 0) != 0
-    ):
-        raise ValueError
+class _CodexUsage(BaseModel):
+    """Only validate the fields Pitwall uses. New metadata is harmless."""
+
+    model_config = ConfigDict(strict=True, extra="ignore", hide_input_in_errors=True)
+
+    input_tokens: NonNegativeInt
+    cached_input_tokens: NonNegativeInt
+    output_tokens: NonNegativeInt
+    reasoning_output_tokens: NonNegativeInt = 0
+    cache_write_input_tokens: NonNegativeInt = Field(default=0, le=0)
+    total_tokens: NonNegativeInt | None = None
+
+
+def _tokens(data: object) -> Tokens:
+    usage = _CodexUsage.model_validate(data)
+    tokens = Tokens(usage.input_tokens, usage.cached_input_tokens, usage.output_tokens)
+    # Older records can omit the total. An explicit null is not a valid count.
+    if "total_tokens" in usage.model_fields_set and usage.total_tokens != tokens.total:
+        raise ValueError("inconsistent total")
+    if usage.reasoning_output_tokens > tokens.output:
+        raise ValueError("reasoning exceeds output")
     return tokens
 
 

@@ -1,0 +1,96 @@
+<!doctype html><!-- Pitwall report -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>Pitwall · Token usage</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#142737;--muted:#526576;--line:#dce3e8;--teal:#007c73;--wash:#e5f5f1}
+body{margin:0;background:#f4f6f8;color:var(--ink);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{background:var(--ink);color:white}
+main,.mast{max-width:1240px;margin:auto;padding:0 32px}
+.mast,.row,.filters,.brand,.legend{display:flex;align-items:center;gap:12px}
+.mast,.row{justify-content:space-between;flex-wrap:wrap}
+.mast{min-height:66px;padding-block:12px;color:#bccbd6;font-size:13px}
+.brand{font-size:22px;font-weight:750;letter-spacing:-.7px;color:white}
+.mark{width:30px;height:19px;transform:skew(-23deg);background:repeating-linear-gradient(90deg,#5ce2c5 0 7px,transparent 7px 11px)}
+main{padding-block:30px 64px}
+h1,h2,p{margin:0}h1{font-size:32px;letter-spacing:-1.2px}h2{font-size:17px;letter-spacing:-.3px}
+p,small,.sub{color:var(--muted);font-size:13px}
+.filters{flex-wrap:wrap;margin:21px 0 18px;align-items:end}
+label{display:grid;gap:5px;color:var(--muted);font-size:12px;font-weight:600}
+button,select,input{font:inherit;color:var(--ink);background:white;cursor:pointer}
+select,input,.reset{height:37px;padding:0 10px;border-radius:6px;border:1px solid #cbd5dd;font-size:14px;font-weight:450}
+button{border:none;padding:0;text-align:left}
+button:hover,.link{color:var(--teal)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid #37ac99;outline-offset:2px}
+.reset{color:var(--teal);font-weight:600}
+.panel{background:white;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);padding:20px 0}
+.stats div{padding:0 22px;border-left:1px solid var(--line)}
+.stats div:first-child{border:0}
+.stats span{color:var(--muted);font-size:13px;font-weight:550}
+.stats strong{display:block;font-size:clamp(20px,2.3vw,32px);letter-spacing:-1px;line-height:1.35}
+.stats div:first-child strong{color:var(--teal)}
+.charts{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(300px,1fr);gap:16px;margin:16px 0}
+.charts section,.heading{padding:18px 22px}
+#chart{height:211px;margin-top:10px}
+#models{max-height:211px;overflow:auto;margin-top:10px}
+.model{display:block;width:100%;padding:8px 0;font-size:13px}
+.track{display:block;height:7px;background:#eef2f5;border-radius:6px;margin-top:6px;overflow:hidden}
+.fill{display:block;height:100%;background:#536ab2;border-radius:6px}
+.badge{display:inline-block;padding:2px 8px;border-radius:5px;color:#8d5011;background:#fff1d9;font-size:12px;font-weight:550}
+.scroll{overflow:auto}
+table{width:100%;border-collapse:collapse;white-space:nowrap;font-size:13px}
+th,td{padding:13px 16px;text-align:right;border-top:1px solid #e6ebef}
+th{background:#f7f9fb;font-weight:600;color:var(--muted);font-size:12px}
+td:first-child,th:first-child{text-align:left;padding-left:22px}
+td:last-child,th:last-child{padding-right:22px}
+td button{background:transparent;font-weight:600}
+td button::before{content:"›";display:inline-block;width:17px;font-size:17px;line-height:1;color:var(--teal)}
+td button[aria-expanded=true]::before{transform:rotate(90deg);transform-origin:30% 50%}
+tr.session:hover,tr.open{background:var(--wash)}
+tr.turn{background:#f5f8fa}
+tr.turn td:first-child{padding-left:41px}
+tr.detail td{padding:12px 22px 18px 55px;text-align:left}
+tr.detail th,tr.detail td{padding:8px 12px;font-size:12px}
+tr.detail table td{text-align:right}tr.detail table td:first-child{text-align:left}
+td.active{color:var(--teal);font-weight:650}
+footer{padding-top:18px;color:var(--muted);font-size:12px}
+.empty{padding:36px 0;text-align:center;color:var(--muted)}
+@media(max-width:850px){.charts{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;row-gap:18px}.stats div:nth-child(3){border:0}main,.mast{padding-inline:16px}.stats div{padding:0 14px}.filters{gap:10px}h1{font-size:27px}.heading,.charts section{padding:16px}}
+</style>
+</head>
+<body>
+<header><div class="mast"><div class="brand"><i class="mark"></i>Pitwall</div><span id="stamp"></span></div></header>
+<main>
+<div class="row"><h1>Token usage</h1><span class="sub" id="coverage"></span></div>
+<div class="filters">
+<label>Period<select id="period"><option value="week">Last 7 days</option><option value="all">All history</option><option value="custom">Custom dates</option></select></label>
+<label>From (UTC)<input type="date" id="from"></label>
+<label>Through (UTC)<input type="date" id="to"></label>
+<label>Project<select id="project"></select></label>
+<label>Model<select id="model"></select></label>
+<button class="reset" id="reset">Reset</button>
+</div>
+<section class="stats panel" aria-label="Filtered totals" id="stats"></section>
+<div class="charts">
+<section class="panel"><div class="row"><h2>Daily usage</h2>
+<select id="metric" aria-label="Chart metric and ranking"><option value="uncached">Uncached input</option><option value="cached">Cached input</option><option value="output">Output</option><option value="total">Total processed</option></select>
+</div><div id="chart"></div></section>
+<section class="panel"><h2>By model</h2><p id="metricLabel"></p><div id="models"></div></section>
+</div>
+<section class="panel">
+<div class="row heading"><div><h2>Sessions</h2><p>Expand a session, then a turn to inspect individual measurements.</p></div><span id="matches" class="sub" role="status"></span></div>
+<div class="scroll"><table><thead><tr><th>Session / turn</th><th>Project</th><th>Last activity</th><th>Requests</th><th>Uncached</th><th>Cached</th><th>Output</th><th>Total</th><th>Cache rate</th></tr></thead><tbody id="sessions"></tbody></table></div>
+<div id="empty" class="empty" hidden></div>
+</section>
+<footer>Projects group sessions by their initial working directory. Requests count distinct response records. Counter deltas contribute tokens only. Unknown dates appear in All history and are excluded from the daily chart. Coverage above refers to the entire index.</footer>
+</main>
+<script id="snapshot" type="application/json">@@data@@</script>
+<script>@@plotly@@</script>
+<script>@@js@@</script>
+</body>
+</html>

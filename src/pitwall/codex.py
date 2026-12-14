@@ -1,5 +1,7 @@
 """Translate Codex field names into a small set of accounting observations."""
 
+import hashlib
+
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from .discovery import SessionFile
@@ -59,6 +61,9 @@ def parse(source: SessionFile) -> Session:
             if session.id and identity != session.id:
                 return Session()
             session.id = identity
+            cwd = _text(p.get("cwd"))
+            if cwd:
+                session.project_id = hashlib.sha256(cwd.encode(errors="surrogatepass")).hexdigest()
             session.version = _text(p.get("cli_version"))
         elif kind == "task_started":
             turn, model = _text(p.get("turn_id")), None

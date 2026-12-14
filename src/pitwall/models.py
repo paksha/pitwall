@@ -53,6 +53,7 @@ class Observation:
 class Session:
     id: str | None = None
     version: str | None = None
+    project_id: str | None = None
     events: list[Observation] = field(default_factory=list)
 
 

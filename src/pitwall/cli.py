@@ -6,10 +6,11 @@ from pathlib import Path
 
 import duckdb
 
-from .index import reindex
-from .usage import usage
 from .discovery import discover
+from .index import reindex
 from .reader import UnreadableFile, read_lines
+from .report import report
+from .usage import usage
 
 
 def inventory(home: Path) -> int:
@@ -38,10 +39,14 @@ def main() -> int:
     for action, help_text in (
         (inventory, "Scan local Codex files read-only"),
         (reindex, "Rebuild the local DuckDB index from Codex files"),
+        (report, "Write a standalone HTML report from the committed index"),
         (usage, "Read token usage from the last committed index"),
     ):
         command = commands.add_parser(action.__name__, help=help_text)
         command.set_defaults(action=action)
+        if action is report:
+            command.add_argument("--output", type=Path, default=Path("pitwall-report.html"),
+                                 help="Output HTML file (default: pitwall-report.html)")
         command.add_argument(
             "--home", type=Path, default=os.getenv("CODEX_HOME") or "~/.codex",
             help="Codex home directory (default: CODEX_HOME or ~/.codex)",
@@ -52,9 +57,11 @@ def main() -> int:
     except RuntimeError:
         parser.error("Cannot expand the supplied home directory.")
     try:
+        if args.action is report:
+            return report(home, args.output)
         return args.action(home)
     except duckdb.Error:
-        if args.action is usage:
+        if args.action in (usage, report):
             print("Cannot read index. Check access and run pitwall reindex.", file=sys.stderr)
         else:
             print("Cannot rebuild index. Check database access and input data.", file=sys.stderr)
@@ -63,5 +70,8 @@ def main() -> int:
         print("Rebuild aborted. Run pitwall inventory to check unreadable files.", file=sys.stderr)
         return 1
     except OSError:
+        if args.action is report:
+            print("Cannot write report. Choose a writable HTML file with --output.", file=sys.stderr)
+            return 1
         print("Cannot scan session directories. Check --home and permissions.", file=sys.stderr)
         return 1

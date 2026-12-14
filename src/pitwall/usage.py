@@ -4,14 +4,12 @@ from pathlib import Path
 
 import duckdb
 
-from .index import INDEX_VERSION, index_path
+from .index import index_path, snapshot_time
 
 
 def usage(home: Path) -> int:
     with duckdb.connect(str(index_path(home)), read_only=True) as con:
-        metadata = con.execute("SELECT version, CAST(indexed_at AS VARCHAR) FROM index_metadata").fetchone()
-        if not metadata or metadata[0] != INDEX_VERSION:
-            raise duckdb.Error("Incompatible index")
+        indexed_at = snapshot_time(con)
 
         # Aggregate each grain independently. Joining files or issues to
         # measurements would multiply usage for sessions with several copies.
@@ -34,7 +32,7 @@ def usage(home: Path) -> int:
             SELECT reason, count(*) FROM accounting_issues GROUP BY reason ORDER BY reason
         """).fetchall()
 
-    print("Indexed at:", metadata[1])
+    print("Indexed at:", indexed_at)
     labels = ("Input", "Cached input", "Uncached input", "Output", "Total processed")
     for label, value in zip(labels, totals[:5]):
         print(f"{label}:", value if value is not None else "unknown")

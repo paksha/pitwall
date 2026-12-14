@@ -105,6 +105,14 @@ tables separately so a second file or issue cannot multiply usage.
 version shared by schema and accounting rules. Bump it when an existing
 snapshot would be unsafe to query. Rebuild the entire snapshot to upgrade.
 
+### Offline report
+
+The report reads one row per ledger measurement and joins only session
+metadata. DuckDB assigns turn numbers before filtering. The browser
+recomputes totals, weighted cache rates and rankings from the same filtered
+rows on every interaction. This keeps the HTML independent of a server,
+at the cost of file size and browser memory proportional to the full ledger.
+
 ## Implementation
 
 Use uv to run the package and pytest for synthetic fixtures. Introduce

@@ -15,7 +15,7 @@ from .discovery import discover
 from .models import Ledger, Session
 
 # Bump when either the schema or the interpretation of a measurement changes.
-INDEX_VERSION = 1
+INDEX_VERSION = 2
 
 _SCHEMA = """
 DROP TABLE IF EXISTS token_usage;
@@ -28,6 +28,7 @@ CREATE TABLE index_metadata (version INTEGER, indexed_at TIMESTAMPTZ);
 CREATE TABLE sessions (
     session_id VARCHAR PRIMARY KEY,
     source_version VARCHAR,
+    project_id VARCHAR,
     coverage VARCHAR NOT NULL CHECK (coverage IN ('measured', 'partial', 'missing'))
 );
 CREATE TABLE source_files (
@@ -72,7 +73,10 @@ def index_path(home: Path) -> Path:
 
 def _model(name: str | None) -> str | None:
     # Keep standard model names readable. Other labels may contain private text.
-    if name and re.fullmatch(r"(?:gpt-\d+(?:\.\d+)?|o\d+)(?:-(?:codex|mini|nano|pro|max|\d+))*", name):
+    if name and re.fullmatch(
+        r"codex-auto-review|(?:gpt-\d+(?:\.\d+)?|o\d+)"
+        r"(?:-(?:codex|mini|nano|pro|max|sol|luna|astra|terra|\d+))*", name
+    ):
         return name
     return _key(name)
 
@@ -88,14 +92,24 @@ def _time(value: str | None) -> str | None:
     return None
 
 
-def _insert_session(con: duckdb.DuckDBPyConnection, ledger: Ledger) -> None:
+def snapshot_time(con: duckdb.DuckDBPyConnection) -> str:
+    metadata = con.execute("""
+        SELECT version, strftime(indexed_at AT TIME ZONE 'UTC', '%Y-%m-%d %H:%M UTC')
+        FROM index_metadata
+    """).fetchone()
+    if not metadata or metadata[0] != INDEX_VERSION:
+        raise duckdb.Error("Incompatible index")
+    return metadata[1]
+
+
+def _insert_session(con: duckdb.DuckDBPyConnection, ledger: Ledger, project: str | None) -> None:
     key = _key(ledger.session)
     coverage = "partial" if ledger.issues else "measured"
     version = ledger.version or ""
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)*)?", version):
         version = None
-    con.execute("INSERT INTO sessions VALUES (?, ?, ?)",
-                [key, version, coverage if ledger.rows else "missing"])
+    con.execute("INSERT INTO sessions VALUES (?, ?, ?, ?)",
+                [key, version, project, coverage if ledger.rows else "missing"])
     for issue in ledger.issues:
         con.execute("INSERT INTO accounting_issues VALUES (?, ?)", [key, issue])
     # Bind values in bounded batches. A statement per row dominates rebuild time.
@@ -131,7 +145,7 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
             ledger = Ledger(key, None, issues={"conflicting session copies"})
         else:
             ledger = reconcile(session)
-        _insert_session(con, ledger)
+        _insert_session(con, ledger, None if key in conflicts else session.project_id)
     if files:
         con.executemany("INSERT INTO source_files VALUES (?, ?, ?, ?, ?)", files)
 

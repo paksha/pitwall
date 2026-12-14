@@ -4,6 +4,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+import duckdb
+
+from .index import reindex
 from .usage import usage
 from .discovery import discover
 from .reader import UnreadableFile, read_lines
@@ -34,7 +37,8 @@ def main() -> int:
     commands = parser.add_subparsers(required=True)
     for action, help_text in (
         (inventory, "Scan local Codex files read-only"),
-        (usage, "Reconcile token usage across local sessions"),
+        (reindex, "Rebuild the local DuckDB index from Codex files"),
+        (usage, "Read token usage from the last committed index"),
     ):
         command = commands.add_parser(action.__name__, help=help_text)
         command.set_defaults(action=action)
@@ -49,6 +53,15 @@ def main() -> int:
         parser.error("Cannot expand the supplied home directory.")
     try:
         return args.action(home)
+    except duckdb.Error:
+        if args.action is usage:
+            print("Cannot read index. Check access and run pitwall reindex.", file=sys.stderr)
+        else:
+            print("Cannot rebuild index. Check database access and input data.", file=sys.stderr)
+        return 1
+    except UnreadableFile:
+        print("Rebuild aborted. Run pitwall inventory to check unreadable files.", file=sys.stderr)
+        return 1
     except OSError:
         print("Cannot scan session directories. Check --home and permissions.", file=sys.stderr)
         return 1

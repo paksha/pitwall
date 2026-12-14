@@ -1,58 +1,49 @@
-"""Build a metadata-only report without retaining raw records."""
+"""Read a committed snapshot without opening Codex logs."""
 
-from collections import Counter
 from pathlib import Path
 
-from .accounting import reconcile
-from .codex import parse
-from .discovery import discover
-from .models import ZERO, Session
+import duckdb
+
+from .index import INDEX_VERSION, index_path
 
 
 def usage(home: Path) -> int:
-    sessions: dict[str, Session] = {}
-    conflicts = set()
-    unmatched = 0
-    for source in discover(home):
-        session = parse(source)
-        if not session.id:
-            unmatched += 1
-        elif session.id not in sessions:
-            sessions[session.id] = session
-        elif sessions[session.id] != session:
-            # Neither size nor modification time establishes which copy is authoritative.
-            conflicts.add(session.id)
+    with duckdb.connect(str(index_path(home)), read_only=True) as con:
+        metadata = con.execute("SELECT version, CAST(indexed_at AS VARCHAR) FROM index_metadata").fetchone()
+        if not metadata or metadata[0] != INDEX_VERSION:
+            raise duckdb.Error("Incompatible index")
 
-    total = ZERO
-    issues = Counter()
-    partial = missing = measured = 0
-    for key, session in sessions.items():
-        if key in conflicts:
-            issues["conflicting session copies"] += 1
-            missing += 1
-            continue
-        ledger = reconcile(session)
-        issues.update(ledger.issues)
-        if not ledger.rows:
-            missing += 1
-            continue
-        measured += 1
-        partial += bool(ledger.issues)
-        for row in ledger.rows:
-            total += row.tokens
+        # Aggregate each grain independently. Joining files or issues to
+        # measurements would multiply usage for sessions with several copies.
+        totals = con.execute("""
+            SELECT sum(input_tokens), sum(cached_tokens),
+                   sum(input_tokens - cached_tokens), sum(output_tokens),
+                   sum(input_tokens) + sum(output_tokens),
+                   sum(cached_tokens) / nullif(sum(input_tokens), 0)
+            FROM token_usage
+        """).fetchone()
+        sessions, measured, partial, missing = con.execute("""
+            SELECT count(*), countif(coverage != 'missing'),
+                   countif(coverage = 'partial'), countif(coverage = 'missing')
+            FROM sessions
+        """).fetchone()
+        unmatched = con.execute(
+            "SELECT count(*) FROM source_files WHERE session_id IS NULL"
+        ).fetchone()[0]
+        issues = con.execute("""
+            SELECT reason, count(*) FROM accounting_issues GROUP BY reason ORDER BY reason
+        """).fetchall()
 
-    rate = f"{total.cached / total.input:.2%}" if total.input else "unknown"
-    print("Input:", total.input if measured else "unknown")
-    print("Cached input:", total.cached if measured else "unknown")
-    print("Uncached input:", total.uncached if measured else "unknown")
-    print("Output:", total.output if measured else "unknown")
-    print("Total processed:", total.total if measured else "unknown")
-    print("Cache rate:", rate)
-    print("Sessions:", len(sessions))
+    print("Indexed at:", metadata[1])
+    labels = ("Input", "Cached input", "Uncached input", "Output", "Total processed")
+    for label, value in zip(labels, totals[:5]):
+        print(f"{label}:", value if value is not None else "unknown")
+    print("Cache rate:", f"{totals[5]:.2%}" if totals[5] is not None else "unknown")
+    print("Sessions:", sessions)
     print("With usage:", measured)
     print("Partial among measured:", partial)
     print("Without usable data:", missing)
     print("Unidentified files:", unmatched)
-    for reason, count in sorted(issues.items()):
+    for reason, count in issues:
         print(f"Sessions with {reason}: {count}")
     return 0

@@ -48,7 +48,22 @@ alone do not cause a failure.
 
 ## Token usage
 
-Run `uv run pitwall usage` with the same optional `--home` as inventory.
+Build a local snapshot, then query it as often as needed.
+
+```sh
+uv run pitwall reindex
+uv run pitwall usage
+```
+
+Both commands accept the same `--home` as inventory. Use the same home
+for both. Each home has its own DuckDB file under `~/.cache/pitwall`.
+Set `PITWALL_INDEX_DIR` to choose another private cache directory.
+
+**Refresh is explicit.** The report shows the index timestamp. Run
+`reindex` again after sessions change or if the index is missing or
+incompatible. Only inventory and reindex read the source files. If another
+process has locked the database, retry after it exits.
+
 The report covers all discovered history. It counts processed tokens,
 including repeatedly supplied context. It cannot measure subscription cost
 or the amount of novel text.
@@ -82,5 +97,16 @@ Cache rate: 80.00%
   denominator yields an unknown rate. Reasoning tokens are included in
   output and never added separately.
 
-The reader streams raw lines. The usage command retains normalized
-accounting observations in memory for the duration of the scan.
+## Index behavior
+
+A full rebuild streams raw lines, retains normalized observations in memory
+and replaces the derived tables in one transaction. Archive moves, rewrites
+and deletions are reflected on refresh. An unreadable file or failed database
+write aborts the rebuild and preserves the last committed snapshot. A malformed
+or unfinished line can still produce a partial session. Codex can append
+during a scan, so a snapshot may span multiple moments in the source logs.
+
+The index stores counts, coverage, issue categories, timestamps, line numbers
+and selected metadata. File paths and session, turn and response IDs are hashed.
+Recognized model names and source versions remain readable. Other model labels
+are hashed. Treat the database as private. Hashes allow correlation across scans.

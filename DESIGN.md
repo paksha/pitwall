@@ -91,6 +91,20 @@ the original event locally without embedding the transcript in the report.
 4. **Import health** explains missing data with file and session counts,
    parser versions, rejected records, unknown events and discrepancies.
 
+### DuckDB snapshot
+
+Each logical session has one coverage row in `sessions`. Physical files
+map to zero or one session through `source_files.session_id`. An unidentified
+file contributes only to file health. Conflicting copies leave the session
+without measurements. For a reconciled session, `token_usage` has one row
+per contributing line, keyed by session and line number within this rebuild.
+`accounting_issues` has one row per session and reason. Aggregate these
+tables separately so a second file or issue cannot multiply usage.
+
+`index_metadata` records the transaction start time and a compatibility
+version shared by schema and accounting rules. Bump it when an existing
+snapshot would be unsafe to query. Rebuild the entire snapshot to upgrade.
+
 ## Implementation
 
 Use uv to run the package and pytest for synthetic fixtures. Introduce

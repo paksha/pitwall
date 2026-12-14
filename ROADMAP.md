@@ -1,6 +1,6 @@
 # Pitwall implementation roadmap
 
-**PR 2 is ready for review.** The first accounting checks passed.
+**Milestone 1 is complete.** PR 3, the local DuckDB index, is ready for review.
 
 The goal is to explain where a Codex turn spent time and tokens, with
 evidence for each measurement. See [the design](DESIGN.md) for the data
@@ -16,7 +16,7 @@ completion dates in the status column as work lands.
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
 | 1 | Offline inventory and streaming reader | Stream plain and compressed JSONL. Count archived and unreadable files independently. Keep transcript text out of stdout and stderr. | [Merged](https://github.com/paksha/pitwall/pull/1) |
-| 2 | Token ledger for legacy and current formats | A request with 1,000 input, 800 cached and 100 output yields 200 uncached and 1,100 total even when both usage formats appear. | Ready for review |
+| 2 | Token ledger for legacy and current formats | A request with 1,000 input, 800 cached and 100 output yields 200 uncached and 1,100 total even when both usage formats appear. | [Merged](https://github.com/paksha/pitwall/pull/2) |
 
 **Manual reconciliation completed.** For a legacy turn (0.126.0-alpha.8),
 the initial cumulative snapshot matched the last increment. For a current
@@ -30,7 +30,7 @@ See [usage coverage](README.md#token-usage) for the conservative counting rules.
 
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
-| 3 | DuckDB index and reindex command | Import twice, move a fixture to the archive, then rebuild. Totals stay consistent and source contents stay unchanged. | Planned |
+| 3 | DuckDB index and reindex command | Import twice, move a fixture to the archive, then rebuild. Totals stay consistent and source contents stay unchanged. | Ready for review |
 | 4 | Session and model report | Trace a weekly project total to contributing turns. Show unknown models and partial coverage. | Planned |
 | 5 | Turn timeline | Two tools starting together for 10 and 30 seconds followed by 5 seconds of work yield 35 seconds elapsed and 40 tool-seconds. Without overlap timestamps, coverage is unknown. | Planned |
 

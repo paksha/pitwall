@@ -1,4 +1,5 @@
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -98,11 +99,13 @@ def test_unknown_initial_baseline(tmp_path):
 
 
 def cli(home):
-    result = subprocess.run(
-        [Path(sys.executable).with_name("pitwall"), "usage", "--home", home],
-        capture_output=True, text=True, check=True,
-    )
-    assert "secret" not in result.stdout + result.stderr
+    for command in ("reindex", "usage"):
+        result = subprocess.run(
+            [Path(sys.executable).with_name("pitwall"), command, "--home", home],
+            env={**os.environ, "PITWALL_INDEX_DIR": str(home / "cache")},
+            capture_output=True, text=True, check=True,
+        )
+        assert "secret" not in result.stdout + result.stderr
     return result.stdout
 
 

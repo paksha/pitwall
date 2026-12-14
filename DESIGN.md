@@ -42,8 +42,9 @@ Each step has a question it owns.
 | Local index | How do we query a week of sessions? | Rebuildable DuckDB tables and SQL views |
 | Report | What happened and how do we know? | Offline Plotly HTML with drill-down and import health |
 
-Only the Codex reader knows the source field names. It translates records
-into Python dataclasses with explicit checks. The accounting functions can
+Only the Codex reader knows the source field names. It uses strict Pydantic
+validation for usage counters, ignores unfamiliar fields and translates
+valid measurements into Python dataclasses. The accounting functions can
 then be tested with a few observations in memory, without files, SQL or a
 browser. Introduce a shared adapter interface when a second source exists.
 

@@ -1,7 +1,6 @@
 # Pitwall implementation roadmap
 
-**PR 1 is implemented locally and ready for review.** Eight tests passed.
-The read-only inventory matched the filesystem count of 100 files.
+**PR 2 is ready for review.** The first accounting checks passed.
 
 The goal is to explain where a Codex turn spent time and tokens, with
 evidence for each measurement. See [the design](DESIGN.md) for the data
@@ -16,13 +15,16 @@ completion dates in the status column as work lands.
 
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
-| 1 | Offline inventory and streaming reader | Stream plain and compressed JSONL. Count archived and unreadable files independently. Keep transcript text out of stdout and stderr. | Ready for review |
-| 2 | Token ledger for legacy and current formats | A request with 1,000 input, 800 cached and 100 output yields 200 uncached and 1,100 total even when both usage formats appear. | Planned |
+| 1 | Offline inventory and streaming reader | Stream plain and compressed JSONL. Count archived and unreadable files independently. Keep transcript text out of stdout and stderr. | [Merged](https://github.com/paksha/pitwall/pull/1) |
+| 2 | Token ledger for legacy and current formats | A request with 1,000 input, 800 cached and 100 output yields 200 uncached and 1,100 total even when both usage formats appear. | Ready for review |
 
-**Before PR 3**, manually reconcile one turn from a legacy session and one
-from a current session. Compare each calculation with the ledger. Fix or
-explain discrepancies and record any remaining uncertainty without copying
-private logs.
+**Manual reconciliation completed.** For a legacy turn (0.126.0-alpha.8),
+the initial cumulative snapshot matched the last increment. For a current
+turn (0.177.4), the response and cumulative snapshot agreed. Both ledger
+rows matched hand calculations for uncached input and total tokens.
+Other sessions showed inherited or unexplained counter offsets and
+secondary totals with missing components. Their origin remains uncertain.
+See [usage coverage](README.md#token-usage) for the conservative counting rules.
 
 ### Milestone 2 · Explain a slow turn
 

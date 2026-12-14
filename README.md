@@ -45,3 +45,42 @@ UTF-8 JSON object, including a valid final object without a newline.
 Malformed or unreadable input returns exit code 1 after printing the report.
 Directory scan failures return 1 without a partial report. Pending writes
 alone do not cause a failure.
+
+## Token usage
+
+Run `uv run pitwall usage` with the same optional `--home` as inventory.
+The report covers all discovered history. It counts processed tokens,
+including repeatedly supplied context. It cannot measure subscription cost
+or the amount of novel text.
+
+For example, a response with 1,000 input, 800 cached and 100 output
+produces the following totals even when repeated in a cumulative snapshot.
+
+```text
+Input: 1000
+Cached input: 800
+Uncached input: 200
+Output: 100
+Total processed: 1100
+Cache rate: 80.00%
+```
+
+- **Response records.** Each response ID contributes once per logical
+  session. Conflicting measurements for one ID are excluded. Cumulative
+  snapshots and running totals serve as cross-checks. When both formats
+  occur, counter-only intervals may be missing from the report because
+  overlap with the response history cannot be ruled out.
+- **Legacy counters.** Use successive differences. Count the first nonzero
+  snapshot from zero only if its reported last increment agrees. Skip
+  intervals that cross a known gap, a reset or an inconsistent increment.
+  A delta represents an interval and carries no invented response ID.
+- **Coverage.** Partial sessions contribute their usable rows. Issue counts
+  overlap. Identical session observations count once. Conflicting copies
+  and files without identity are excluded. A successful scan can report
+  partial coverage. No usable rows yields unknown totals.
+- **Cache rate.** Divide summed cached input by summed input. A zero
+  denominator yields an unknown rate. Reasoning tokens are included in
+  output and never added separately.
+
+The reader streams raw lines. The usage command retains normalized
+accounting observations in memory for the duration of the scan.

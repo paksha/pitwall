@@ -1,0 +1,1 @@
+**Pitwall** — Building a local-first observability platform for AI coding agents that reconstructs execution timelines and analyzes token consumption, context caching, and tool latency across sessions.

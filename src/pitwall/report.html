@@ -65,6 +65,24 @@ td.active{color:var(--teal);font-weight:650}
 footer{padding-top:18px;color:var(--muted);font-size:12px}
 .empty{padding:36px 0;text-align:center;color:var(--muted)}
 @media(max-width:850px){.charts{grid-template-columns:1fr}.stats{grid-template-columns:1fr 1fr;row-gap:18px}.stats div:nth-child(3){border:0}main,.mast{padding-inline:16px}.stats div{padding:0 14px}.filters{gap:10px}h1{font-size:27px}.heading,.charts section{padding:16px}}
+.turn td:first-child small{margin-left:14px}
+.timeline{margin:6px 0 20px;white-space:normal}
+.timeline .row{color:var(--muted)}
+.timeline h2{color:var(--ink);margin-right:auto}
+.timeline select{height:30px}
+.durations{display:flex;flex-wrap:wrap;gap:14px 38px;margin:14px 0}
+.durations strong{display:block;font-size:17px;color:var(--ink)}
+.lanes{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;margin-bottom:10px}
+.lanes>div{min-width:620px}
+.lane{display:grid;grid-template-columns:105px 1fr 95px;align-items:center;width:100%;background:white;padding:8px 12px;gap:0}
+.lane.axis{position:sticky;top:0;z-index:1;background:#f4f6f8}
+.lane.axis small{font-size:11px}
+.lane.selected,.lane:hover{background:var(--wash)}
+.lane::before{display:none!important}
+.lane span:last-child{text-align:right}
+.interval{position:relative;background:repeating-linear-gradient(90deg,#dce3e8 0 1px,transparent 1px 25%);height:18px;color:var(--muted)}
+.bar{position:absolute;top:1px;height:16px;border-radius:3px;background:var(--teal);min-width:2px}
+.bar.other{background:#536ab2}
 </style>
 </head>
 <body>
@@ -87,7 +105,7 @@ footer{padding-top:18px;color:var(--muted);font-size:12px}
 <section class="panel"><h2>By model</h2><p id="metricLabel"></p><div id="models"></div></section>
 </div>
 <section class="panel">
-<div class="row heading"><div><h2>Sessions</h2><p>Expand a session, then a turn to inspect individual measurements.</p></div><span id="matches" class="sub" role="status"></span></div>
+<div class="row heading"><div><h2>Sessions</h2><p>Expand a session, then a turn to inspect tool timing and token measurements.</p></div><span id="matches" class="sub" role="status"></span></div>
 <div class="scroll"><table><thead><tr><th>Session / turn</th><th>Project</th><th>Last activity</th><th>Requests</th><th>Uncached</th><th>Cached</th><th>Output</th><th>Total</th><th>Cache rate</th></tr></thead><tbody id="sessions"></tbody></table></div>
 <div id="empty" class="empty" hidden></div>
 </section>

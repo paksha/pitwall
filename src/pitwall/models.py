@@ -3,6 +3,8 @@
 from dataclasses import dataclass, field
 from typing import Literal
 
+from .timing import Turn
+
 
 @dataclass(frozen=True)
 class Tokens:
@@ -54,6 +56,7 @@ class Session:
     id: str | None = None
     version: str | None = None
     project_id: str | None = None
+    turns: dict[str, Turn] = field(default_factory=dict, compare=False)
     events: list[Observation] = field(default_factory=list)
 
 

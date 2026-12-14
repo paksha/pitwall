@@ -1,13 +1,15 @@
 """Translate Codex field names into a small set of accounting observations."""
 
 import hashlib
+from datetime import datetime
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
 
 from .discovery import SessionFile, discover
 from .models import Observation, Session, Tokens
-from .reader import UnreadableFile, read_lines
+from .reader import Line, UnreadableFile, read_lines
+from .timing import Span, Turn
 
 
 def _text(value) -> str | None:
@@ -38,11 +40,73 @@ def _tokens(data: object) -> Tokens:
     return tokens
 
 
+_TOOLS = {
+    "CommandExecution": "Command",
+    "FileChange": "File edit",
+    "McpToolCall": "MCP tool",
+    "ImageView": "Image view",
+    "WebSearch": "Web search",
+    "Extension": "Extension",
+}
+
+
+def _milliseconds(value) -> int | None:
+    return value if type(value) is int and 0 <= value < 2**53 else None
+
+
+def _timestamp(record: dict) -> int | None:
+    try:
+        dt = datetime.fromisoformat(_text(record.get("timestamp")) or "")
+        if dt.tzinfo:
+            return round(dt.timestamp() * 1000)
+    except (ValueError, OverflowError):
+        pass
+    return None
+
+
+def _timing(session: Session, kind: str, line: Line, payload: dict, current: str | None):
+    identity = _text(payload.get("turn_id"))
+    if not identity and kind != "task_started":
+        identity = current
+    if not identity:
+        return
+    turn = session.turns.setdefault(identity, Turn())
+    if kind == "task_started":
+        turn.start = _timestamp(line.record)
+    elif kind in ("task_complete", "turn_aborted"):
+        turn.end = _timestamp(line.record)
+        turn.status = "complete" if kind == "task_complete" else "aborted"
+        turn.duration = _milliseconds(payload.get("duration_ms"))
+    else:
+        item = payload.get("item")
+        if not isinstance(item, dict):
+            turn.incomplete = True
+            return
+        category = _TOOLS.get(_text(item.get("type")))
+        if not category:
+            return
+        if category == "Extension" and item.get("kind") == "web.search":
+            category = "Web search"
+        reported = None
+        duration = item.get("duration")
+        if isinstance(duration, dict):
+            seconds = _milliseconds(duration.get("secs"))
+            nanos = _milliseconds(duration.get("nanos"))
+            if seconds is not None and nanos is not None and nanos < 10**9:
+                reported = _milliseconds(seconds * 1000 + round(nanos / 10**6))
+        turn.add(_text(item.get("id")), Span(
+            category, line.number, _milliseconds(payload.get("started_at_ms")),
+            _milliseconds(payload.get("completed_at_ms")), reported,
+        ))
+
+
 def parse(source: SessionFile) -> Session:
     session = Session()
     turn = model = None
     for line in read_lines(source):
         if line.record is None:
+            if turn:
+                session.turns.setdefault(turn, Turn()).incomplete = True
             session.events.append(Observation("gap", line.number))
             turn = model = None
             continue
@@ -56,7 +120,18 @@ def parse(source: SessionFile) -> Session:
             continue
         if kind == "event_msg":
             kind = p.get("type")
+            if kind in ("task_started", "task_complete", "turn_aborted", "item_completed"):
+                _timing(session, kind, line, p, turn)
 
+        if kind == "response_item" and turn:
+            call_id = _text(p.get("call_id"))
+            if p.get("type") in ("function_call", "custom_tool_call", "web_search_call", "tool_search_call"):
+                timing = session.turns.setdefault(turn, Turn())
+                timing.saw_call = True
+                if call_id:
+                    timing.pending.add(call_id)
+            elif call_id and p.get("type") in ("function_call_output", "custom_tool_call_output", "tool_search_output"):
+                session.turns.setdefault(turn, Turn()).pending.discard(call_id)
         if kind == "session_meta":
             identity = _text(p.get("id")) or _text(p.get("session_id"))
             if session.id and identity != session.id:

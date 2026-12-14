@@ -1,6 +1,6 @@
 # Pitwall implementation roadmap
 
-**Milestone 1 is complete.** PR 4, the offline usage report, is ready for review.
+**Milestone 1 is complete.** PR 5, the turn timeline, is ready for review.
 
 The goal is to explain where a Codex turn spent time and tokens, with
 evidence for each measurement. See [the design](DESIGN.md) for the data
@@ -31,8 +31,8 @@ See [usage coverage](README.md#token-usage) for the conservative counting rules.
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
 | 3 | DuckDB index and reindex command | Import twice, move a fixture to the archive, then rebuild. Totals stay consistent and source contents stay unchanged. | [Merged](https://github.com/paksha/pitwall/pull/3) |
-| 4 | Session and model report | Trace a weekly project total to contributing turns. Show unknown models and partial coverage. | Ready for review |
-| 5 | Turn timeline | Two tools starting together for 10 and 30 seconds followed by 5 seconds of work yield 35 seconds elapsed and 40 tool-seconds. Without overlap timestamps, coverage is unknown. | Planned |
+| 4 | Session and model report | Trace a weekly project total to contributing turns. Show unknown models and partial coverage. | [Merged](https://github.com/paksha/pitwall/pull/4) |
+| 5 | Turn timeline | Two tools starting together for 10 and 30 seconds followed by 5 seconds of work yield 35 seconds elapsed and 40 tool-seconds. Without overlap timestamps, coverage is unknown. | Ready for review |
 
 ### Milestone 3 · Demonstrate and evaluate Pitwall
 

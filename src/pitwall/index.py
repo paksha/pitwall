@@ -15,9 +15,11 @@ from .discovery import discover
 from .models import Ledger, Session
 
 # Bump when either the schema or the interpretation of a measurement changes.
-INDEX_VERSION = 2
+INDEX_VERSION = 3
 
 _SCHEMA = """
+DROP TABLE IF EXISTS tool_spans;
+DROP TABLE IF EXISTS turns;
 DROP TABLE IF EXISTS token_usage;
 DROP TABLE IF EXISTS accounting_issues;
 DROP TABLE IF EXISTS source_files;
@@ -51,6 +53,20 @@ CREATE TABLE token_usage (
     cached_tokens BIGINT NOT NULL,
     output_tokens BIGINT NOT NULL,
     PRIMARY KEY (session_id, line_number)
+);
+CREATE TABLE turns (
+    session_id VARCHAR REFERENCES sessions(session_id),
+    turn_id VARCHAR,
+    started_ms BIGINT, completed_ms BIGINT, duration_ms BIGINT,
+    status VARCHAR, summed_ms BIGINT, covered_ms BIGINT,
+    unaccounted_ms BIGINT, peak INTEGER,
+    PRIMARY KEY (session_id, turn_id)
+);
+CREATE TABLE tool_spans (
+    session_id VARCHAR, turn_id VARCHAR, line_number BIGINT,
+    category VARCHAR, started_ms BIGINT, completed_ms BIGINT, duration_ms BIGINT,
+    PRIMARY KEY (session_id, turn_id, line_number),
+    FOREIGN KEY (session_id, turn_id) REFERENCES turns(session_id, turn_id)
 );
 CREATE TABLE accounting_issues (
     session_id VARCHAR REFERENCES sessions(session_id),
@@ -125,10 +141,29 @@ def _insert_session(con: duckdb.DuckDBPyConnection, ledger: Ledger, project: str
         con.execute(f"INSERT INTO token_usage VALUES {values}", parameters)
 
 
+def _insert_timings(con: duckdb.DuckDBPyConnection, session: Session) -> None:
+    turns, spans = [], []
+    key = metadata_key(session.id)
+    for identity, turn in session.turns.items():
+        turn_key = metadata_key(identity)
+        turns.append((key, turn_key, turn.start, turn.end, turn.duration,
+                      turn.status, *turn.metrics()))
+        for span in turn.spans:
+            spans.append((key, turn_key, span.line, span.category,
+                          span.start, span.end, span.duration))
+    for table, rows in (("turns", turns), ("tool_spans", spans)):
+        for batch in batched(rows, 256):
+            placeholder = "(" + ", ".join(["?"] * len(batch[0])) + ")"
+            values = ", ".join([placeholder] * len(batch))
+            con.execute(f"INSERT INTO {table} VALUES {values}",
+                        [value for row in batch for value in row])
+
+
 def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
     sessions: dict[str, Session] = {}
     conflicts = set()
     files = []
+    timing_conflicts = set()
     for source in discover(home):
         session = parse(source)
         files.append((metadata_key(str(source.path.relative_to(home))), metadata_key(session.id),
@@ -139,6 +174,8 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
             sessions[session.id] = session
         elif sessions[session.id] != session:
             conflicts.add(session.id)
+        elif sessions[session.id].turns != session.turns:
+            timing_conflicts.add(session.id)
 
     for key, session in sessions.items():
         if key in conflicts:
@@ -146,6 +183,8 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
         else:
             ledger = reconcile(session)
         _insert_session(con, ledger, None if key in conflicts else session.project_id)
+        if key not in conflicts and key not in timing_conflicts:
+            _insert_timings(con, session)
     if files:
         con.executemany("INSERT INTO source_files VALUES (?, ?, ?, ?, ?)", files)
 

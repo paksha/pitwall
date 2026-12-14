@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import duckdb
 
 from .codex import project_names, session_titles
-from .index import index_path, metadata_key, snapshot_time
+from .index import INDEX_VERSION, index_path, metadata_key, snapshot_time
 
 # Rank turns before filtering so a turn keeps its number across model/date views.
 # A single sessions join preserves one row per reconciled measurement.
@@ -82,9 +82,27 @@ def _timings(con, rows):
     return timings
 
 
+def _health(con):
+    # Count parser diagnostics per physical file, even for unidentified inputs.
+    files, unidentified, unknown, malformed, pending, rejected = con.execute("""
+        SELECT count(*), countif(session_id IS NULL), coalesce(sum(unknown_events), 0),
+               coalesce(sum(malformed), 0), coalesce(sum(pending), 0), coalesce(sum(rejected), 0)
+        FROM source_files
+    """).fetchone()
+    issues = con.execute("""
+        SELECT reason, count(*) FROM accounting_issues GROUP BY reason ORDER BY reason
+    """).fetchall()
+    return {
+        "files": files, "unidentified": unidentified, "version": INDEX_VERSION,
+        "records": dict(unknown=unknown, malformed=malformed, pending=pending, rejected=rejected),
+        "issues": issues,
+    }
+
+
 def _snapshot(home: Path, show_names: bool = False) -> dict:
     with duckdb.connect(str(index_path(home)), read_only=True) as con:
         indexed = snapshot_time(con)
+        health = _health(con)
         sessions, usable, partial = con.execute("""
             SELECT count(*), countif(coverage != 'missing'), countif(coverage = 'partial')
             FROM sessions
@@ -96,7 +114,7 @@ def _snapshot(home: Path, show_names: bool = False) -> dict:
     projects = _aliases(rows, "project", "Project ", 6)
     titles = _aliases(rows, "session", "", 8)
     _aliases(rows, "model", "Model ", 6)
-    data = {"indexed": indexed, "rows": rows,
+    data = {"indexed": indexed, "rows": rows, "health": health,
             "coverage": {"sessions": sessions, "usable": usable, "partial": partial}}
     data["timings"] = {titles[key]: value for key, value in timings.items()}
     if show_names:

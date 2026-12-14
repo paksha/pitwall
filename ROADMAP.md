@@ -1,6 +1,6 @@
 # Pitwall implementation roadmap
 
-**Milestone 1 is complete.** PR 5, the turn timeline, is ready for review.
+**Milestone 2 is complete.** Import health and privacy checks are ready for review.
 
 The goal is to explain where a Codex turn spent time and tokens, with
 evidence for each measurement. See [the design](DESIGN.md) for the data
@@ -32,13 +32,14 @@ See [usage coverage](README.md#token-usage) for the conservative counting rules.
 | --- | --- | --- | --- |
 | 3 | DuckDB index and reindex command | Import twice, move a fixture to the archive, then rebuild. Totals stay consistent and source contents stay unchanged. | [Merged](https://github.com/paksha/pitwall/pull/3) |
 | 4 | Session and model report | Trace a weekly project total to contributing turns. Show unknown models and partial coverage. | [Merged](https://github.com/paksha/pitwall/pull/4) |
-| 5 | Turn timeline | Two tools starting together for 10 and 30 seconds followed by 5 seconds of work yield 35 seconds elapsed and 40 tool-seconds. Without overlap timestamps, coverage is unknown. | Ready for review |
+| 5 | Turn timeline | Two tools starting together for 10 and 30 seconds followed by 5 seconds of work yield 35 seconds elapsed and 40 tool-seconds. Without overlap timestamps, coverage is unknown. | [Merged](https://github.com/paksha/pitwall/pull/5) |
 
 ### Milestone 3 · Demonstrate and evaluate Pitwall
 
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
-| 6 | Compatibility, privacy and offline demo | Inject an unknown event, a missing counter, a partial final line and a fake secret. Flag gaps, recover after append and keep the secret out of reports and exports. | Planned |
+| 6a | Compatibility and privacy | Inject an unknown event, a missing counter, a partial final line and a fake secret. Flag gaps, recover after append and keep the secret out of reports and exports. | Ready for review |
+| 6b | Offline demo and CI | Build a wheel and generate a synthetic report without real logs. | Planned |
 | 7 | Controlled study of test output | Compare full logs with failure summaries across repeated paired runs. Publish reproduction steps, raw counts, uncached input, cache rate, elapsed time, tool calls, task success and caveats. | Planned |
 
 ## PR 1 scope

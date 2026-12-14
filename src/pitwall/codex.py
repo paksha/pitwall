@@ -100,11 +100,23 @@ def _timing(session: Session, kind: str, line: Line, payload: dict, current: str
         ))
 
 
+_KNOWN_EVENTS = {
+    "session_meta", "turn_context", "token_count", "token_usage_record",
+    "task_started", "task_complete", "turn_aborted", "item_completed",
+    "response_item", "thread_settings_applied", "world_state", "realtime_item",
+    "raw_response_completed", "compacted",
+}
+
+
 def parse(source: SessionFile) -> Session:
     session = Session()
     turn = model = None
     for line in read_lines(source):
         if line.record is None:
+            if line.status == "pending":
+                session.health.pending += 1
+            else:
+                session.health.malformed += 1
             if turn:
                 session.turns.setdefault(turn, Turn()).incomplete = True
             session.events.append(Observation("gap", line.number))
@@ -114,7 +126,12 @@ def parse(source: SessionFile) -> Session:
         record = line.record
         kind = record.get("type")
         p = record.get("payload")
+        effective = p.get("type") if kind == "event_msg" and isinstance(p, dict) else kind
+        if _text(effective) not in _KNOWN_EVENTS:
+            session.health.unknown += 1
         if not isinstance(p, dict):
+            if kind == "token_usage_record":
+                session.health.rejected += 1
             if kind in ("token_usage_record", "event_msg", "session_meta"):
                 session.events.append(Observation("gap", line.number))
             continue
@@ -135,7 +152,8 @@ def parse(source: SessionFile) -> Session:
         if kind == "session_meta":
             identity = _text(p.get("id")) or _text(p.get("session_id"))
             if session.id and identity != session.id:
-                return Session()
+                session.id = None
+                return session
             session.id = identity
             cwd = _text(p.get("cwd"))
             if cwd:
@@ -161,8 +179,11 @@ def parse(source: SessionFile) -> Session:
                 if is_response and p.get("thread_id") and p["thread_id"] != session.id:
                     raise ValueError
             except ValueError:
+                session.health.rejected += 1
                 session.events.append(Observation("gap", line.number))
                 continue
+            if is_response and not _text(p.get("response_id")):
+                session.health.rejected += 1
             invalid_check = False
             try:
                 check = _tokens(check) if check is not None else None

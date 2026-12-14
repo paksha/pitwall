@@ -1,0 +1,4 @@
+{"type":"session_meta","payload":{"id":"current","cli_version":"0.177.4","cwd":"/private/fixture"}}
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"one"}}
+{"type":"token_usage_record","payload":{"response_id":"first","turn_id":"one","usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":100,"future_field":true}}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":100},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":100}}}}

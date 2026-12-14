@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {rows, coverage, indexed, names, timings} = JSON.parse($("snapshot").textContent);
+const {rows, coverage, indexed, names, timings, health} = JSON.parse($("snapshot").textContent);
 // Use aliases for grouping and selection even when two names are identical.
 const projectLabel = key => names?.projects[key] || key;
 const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
@@ -304,3 +304,27 @@ $("reset").onclick = () => {
   period();
 };
 period();
+
+
+function healthSection(title, counts) {
+  const section = element("section");
+  section.append(element("h2", title));
+  if (!counts.length) section.append(element("p", "No discrepancies recorded"));
+  for (const [label, count] of counts) {
+    const row = element("div", null, "row");
+    row.append(element("span", label), element("strong", fmt(count)));
+    section.append(row);
+  }
+  $("health").querySelector(".breakdown").append(section);
+}
+
+healthSection("Index v" + health.version, [
+  ["Files", health.files], ["Unidentified files", health.unidentified],
+  ["Sessions without usage", coverage.sessions - coverage.usable],
+  ["Partial sessions", coverage.partial]
+]);
+healthSection("Records across all files", [
+  ["Unknown events", health.records.unknown], ["Malformed lines", health.records.malformed],
+  ["Pending lines", health.records.pending], ["Rejected usage records", health.records.rejected]
+]);
+healthSection("Sessions by issue", health.issues);

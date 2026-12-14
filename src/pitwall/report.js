@@ -1,6 +1,6 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {rows, coverage, indexed, names} = JSON.parse($("snapshot").textContent);
+const {rows, coverage, indexed, names, timings} = JSON.parse($("snapshot").textContent);
 // Use aliases for grouping and selection even when two names are identical.
 const projectLabel = key => names?.projects[key] || key;
 const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
@@ -101,6 +101,85 @@ function showModels(items, metric) {
   }
 }
 
+function elapsed(ms) {
+  if (ms == null) return "Unknown";
+  return Math.abs(ms) < 1000 ? ms + " ms" : (ms / 1000).toFixed(3) + " s";
+}
+
+function turnTiming(entry) {
+  return timings[entry.session]?.[entry.turn];
+}
+
+function timeline(turn) {
+  const box = element("section", null, "timeline");
+  if (!turn) {
+    box.append(element("p", "Timing unavailable for this turn."));
+    return box;
+  }
+  const heading = element("div", null, "row");
+  heading.append(element("h2", "Turn timeline"), element("span", "Full turn · " + turn.status));
+  const summary = element("div", null, "durations");
+  for (const [label, value] of [
+    ["Elapsed", elapsed(turn.duration)], ["Summed tool time", elapsed(turn.summed)],
+    ["Tool coverage", elapsed(turn.covered)], ["Unaccounted", elapsed(turn.remaining)],
+    ["Peak concurrency", turn.peak ?? "Unknown"]
+  ]) {
+    const item = element("div");
+    item.append(element("small", label), element("strong", value));
+    summary.append(item);
+  }
+  box.append(heading, summary);
+  if (turn.covered == null) {
+    box.append(element("p", "Coverage unavailable · incomplete or inconsistent timing evidence."));
+  }
+  if (!turn.spans.length) {
+    box.append(element("p", "No tool intervals recorded."));
+    return box;
+  }
+  const viewport = element("div", null, "lanes");
+  const chart = element("div");
+  const info = element("p", "Select a tool to inspect its timestamps and source line.");
+  info.setAttribute("role", "status");
+  const zoom = element("select");
+  zoom.setAttribute("aria-label", "Timeline zoom");
+  for (const scale of [1, 2, 4, 8, 16]) zoom.add(new Option(scale + "×", scale));
+  zoom.onchange = () => { chart.style.width = Number(zoom.value) * 100 + "%"; };
+  heading.append(zoom);
+  const extent = Math.max(1, turn.duration ?? 0, ...turn.spans.map(s => s.end ?? 0));
+  const axis = element("div", null, "lane axis");
+  const ticks = element("div", null, "row");
+  for (let i = 0; i <= 4; i++) ticks.append(element("small", elapsed(Math.round(extent * i / 4))));
+  axis.append(element("small", "Turn offset"), ticks);
+  chart.append(axis);
+  for (const s of turn.spans) {
+    const label = s.category === "Command" ? "Shell command" : s.category;
+    const lane = element("button", null, "lane");
+    const track = element("span", null, "interval");
+    if (s.start != null && s.end != null && s.end >= s.start && s.start >= 0) {
+      const bar = element("span", null, "bar");
+      bar.style.left = 100 * s.start / extent + "%";
+      bar.style.width = 100 * (s.end - s.start) / extent + "%";
+      if (s.category !== "Command") bar.classList.add("other");
+      track.append(bar);
+    } else {
+      track.textContent = "Interval unavailable";
+    }
+    const evidence = label + " · line " + s.line + " · start " + elapsed(s.start)
+      + " · end " + elapsed(s.end) + " · duration " + elapsed(s.duration);
+    lane.title = evidence;
+    lane.onclick = () => {
+      chart.querySelector(".selected")?.classList.remove("selected");
+      lane.classList.add("selected");
+      info.textContent = evidence;
+    };
+    lane.append(element("span", label), track, element("span", elapsed(s.duration)));
+    chart.append(lane);
+  }
+  viewport.append(chart);
+  box.append(viewport, info);
+  return box;
+}
+
 function detail(entries) {
   const row = element("tr", null, "detail");
   const cell = row.insertCell();
@@ -121,7 +200,7 @@ function detail(entries) {
       tr.insertCell().textContent = value;
     }
   }
-  cell.append(table);
+  cell.append(timeline(turnTiming(entries[0])), table);
   return row;
 }
 
@@ -134,6 +213,11 @@ function summary({name, entries, t}, level) {
   toggle.setAttribute("aria-expanded", "false");
   const first = row.insertCell();
   first.append(toggle);
+  if (!session) {
+    const timing = turnTiming(entries[0]);
+    if (timing) first.append(element("small", elapsed(timing.duration) + " · " +
+      timing.spans.length + " tool intervals"));
+  }
   if (session && entries[0].coverage === "partial") {
     first.append(" ", element("span", "Partial", "badge"));
   }

@@ -4,7 +4,7 @@
 
 ## Interactive report
 
-Run these commands after installing uv or upgrading from the first index format.
+Run these commands after installing uv or upgrading the index format.
 
 ```sh
 uv run pitwall reindex
@@ -39,6 +39,28 @@ Turn numbers count turns with usage in source order. Measurements without
 a turn ID are grouped under **Unknown turn**. Undated measurements appear
 in All history and are omitted from the daily chart. Partial sessions
 contribute only their usable measurements. Run both commands again to refresh.
+
+## Turn timeline
+
+Expand a session and a turn. Select a tool row to inspect its source line,
+start and end offsets, and duration. Zoom to inspect short calls. Filters
+select the token measurements shown below the timeline. Timing always
+covers the entire selected turn, including activity outside the filter.
+
+- **Elapsed** uses the recorded turn duration. The start event anchors the axis.
+- **Summed tool time** adds each recorded interval. A duration alone can
+  contribute to this sum when one endpoint is missing.
+- **Tool coverage** merges overlapping intervals. **Peak concurrency**
+  counts the maximum simultaneous recorded tools. Calls touching at a
+  single endpoint count as sequential.
+- **Unaccounted** is elapsed minus coverage. Its cause remains unknown.
+
+The timeline uses completed tool items with explicit timestamps. Shell command
+rows can include scheduling overhead. Tool wrappers can contain multiple
+operations. Missing results, conflicting items and open turns can leave
+metrics unknown. A tool outside the recorded turn window or missing an
+endpoint makes coverage unavailable. The usage report lists turns with
+indexed token measurements only.
 
 ## Inventory
 

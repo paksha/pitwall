@@ -18,7 +18,7 @@ WITH observations AS (
            min(line_number) OVER (PARTITION BY u.session_id, turn_id) AS first_line
     FROM token_usage u JOIN sessions s USING (session_id)
 )
-SELECT project_id AS project, session_id AS session,
+SELECT project_id AS project, session_id AS session, turn_id,
        CASE WHEN turn_id IS NOT NULL THEN
            dense_rank() OVER (PARTITION BY session_id ORDER BY turn_id IS NULL, first_line)
        END AS turn,
@@ -56,6 +56,32 @@ def _labels(pairs, aliases: dict[str, str]) -> dict[str, str]:
     return labels
 
 
+def _timings(con, rows):
+    # Read spans separately so multiple tools cannot multiply token rows.
+    by_turn = {}
+    for session, turn, duration, status, summed, covered, remaining, peak in con.execute("""
+        SELECT session_id, turn_id, duration_ms, status, summed_ms, covered_ms,
+               unaccounted_ms, peak FROM turns
+    """).fetchall():
+        by_turn[session, turn] = dict(duration=duration, status=status, summed=summed,
+                                      covered=covered, remaining=remaining, peak=peak, spans=[])
+    for session, turn, line, category, start, end, duration in con.execute("""
+        SELECT session_id, turn_id, line_number, category,
+               s.started_ms - t.started_ms, s.completed_ms - t.started_ms, s.duration_ms
+        FROM tool_spans s JOIN turns t USING (session_id, turn_id)
+        ORDER BY s.started_ms, line_number
+    """).fetchall():
+        by_turn[session, turn]["spans"].append(
+            dict(line=line, category=category, start=start, end=end, duration=duration)
+        )
+    timings = {}
+    for row in rows:
+        key = row["session"], row.pop("turn_id")
+        if key in by_turn:
+            timings.setdefault(row["session"], {})[row["turn"]] = by_turn[key]
+    return timings
+
+
 def _snapshot(home: Path, show_names: bool = False) -> dict:
     with duckdb.connect(str(index_path(home)), read_only=True) as con:
         indexed = snapshot_time(con)
@@ -66,11 +92,13 @@ def _snapshot(home: Path, show_names: bool = False) -> dict:
         result = con.execute(_ROWS)
         columns = [c[0] for c in result.description]
         rows = [dict(zip(columns, row, strict=True)) for row in result.fetchall()]
+        timings = _timings(con, rows)
     projects = _aliases(rows, "project", "Project ", 6)
     titles = _aliases(rows, "session", "", 8)
     _aliases(rows, "model", "Model ", 6)
     data = {"indexed": indexed, "rows": rows,
             "coverage": {"sessions": sessions, "usable": usable, "partial": partial}}
+    data["timings"] = {titles[key]: value for key, value in timings.items()}
     if show_names:
         data["names"] = {
             "sessions": _labels(session_titles(home), titles),

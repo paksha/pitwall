@@ -7,7 +7,8 @@ from tempfile import TemporaryDirectory
 
 import duckdb
 
-from .index import index_path, snapshot_time
+from .codex import project_names, session_titles
+from .index import index_path, metadata_key, snapshot_time
 
 # Rank turns before filtering so a turn keeps its number across model/date views.
 # A single sessions join preserves one row per reconciled measurement.
@@ -30,20 +31,32 @@ FROM observations ORDER BY session_id, line_number
 """
 
 
-def _aliases(rows: list[dict], field: str, prefix: str, width: int) -> None:
+def _aliases(rows: list[dict], field: str, prefix: str, width: int) -> dict[str, str]:
     # Short labels double as filter keys. Extend them on a prefix collision.
     keys = {row[field] for row in rows if row[field] and len(row[field]) == 64}
     while len({k[:width] for k in keys}) < len(keys):
         width += 1
+    aliases = {k: prefix + k[:width].upper() for k in keys}
     for row in rows:
         value = row[field]
         if value in keys:
-            row[field] = prefix + value[:width].upper()
+            row[field] = aliases[value]
         elif value is None:
             row[field] = f"Unknown {field}"
+    return aliases
 
 
-def _snapshot(home: Path) -> dict:
+def _labels(pairs, aliases: dict[str, str]) -> dict[str, str]:
+    # Match the full digest before substituting a report-local display alias.
+    labels = {}
+    for identity, label in pairs:
+        alias = aliases.get(metadata_key(identity))
+        if alias:
+            labels[alias] = label
+    return labels
+
+
+def _snapshot(home: Path, show_names: bool = False) -> dict:
     with duckdb.connect(str(index_path(home)), read_only=True) as con:
         indexed = snapshot_time(con)
         sessions, usable, partial = con.execute("""
@@ -53,17 +66,23 @@ def _snapshot(home: Path) -> dict:
         result = con.execute(_ROWS)
         columns = [c[0] for c in result.description]
         rows = [dict(zip(columns, row, strict=True)) for row in result.fetchall()]
-    _aliases(rows, "project", "Project ", 6)
-    _aliases(rows, "session", "", 8)
+    projects = _aliases(rows, "project", "Project ", 6)
+    titles = _aliases(rows, "session", "", 8)
     _aliases(rows, "model", "Model ", 6)
-    return {"indexed": indexed, "rows": rows,
+    data = {"indexed": indexed, "rows": rows,
             "coverage": {"sessions": sessions, "usable": usable, "partial": partial}}
+    if show_names:
+        data["names"] = {
+            "sessions": _labels(session_titles(home), titles),
+            "projects": _labels(project_names(home), projects),
+        }
+    return data
 
 
-def report(home: Path, output: Path) -> int:
+def report(home: Path, output: Path, *, show_names: bool = False) -> int:
     from plotly.offline import get_plotlyjs
 
-    data = _snapshot(home)
+    data = _snapshot(home, show_names)
     # HTML parses script end tags even inside application/json.
     payload = json.dumps(data, separators=(",", ":")).replace("<", r"\u003c")
     assets = Path(__file__).parent
@@ -71,11 +90,16 @@ def report(home: Path, output: Path) -> int:
     parts = {"plotly": get_plotlyjs(), "data": payload,
              "js": (assets / "report.js").read_text(encoding="utf-8")}
     html = re.sub(r"@@(plotly|data|js)@@", lambda m: parts[m[1]], template)
+    if show_names:
+        if output.name.lower() == "pitwall-report.html":
+            raise OSError
+        html = html.replace("<!-- Pitwall report -->", "<!-- Pitwall private report -->", 1)
+        print("Private HTML embeds local names. Keep this file private.")
     if output.suffix.lower() != ".html" or output.is_symlink():
         raise OSError
     if output.exists():
         with output.open("rb") as existing:
-            if existing.readline(100) != b"<!doctype html><!-- Pitwall report -->\n":
+            if existing.readline(100) != html[:100].partition("\n")[0].encode() + b"\n":
                 raise OSError
     with TemporaryDirectory(dir=output.parent) as directory:
         temp = Path(directory) / "report.html"

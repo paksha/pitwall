@@ -101,3 +101,58 @@ def test_refuse_unrelated_output(home):
     output.write_text("keep me")
     assert "output" in generate(home, 1)
     assert output.read_text() == "keep me"
+
+
+def test_private_names_are_late_bound_and_separate(home):
+    session(home, "secret-id", [(12, "a", "gpt-5", 200)], cwd="/private/secret-project")
+    reindex(home)
+    db = index_path(home).read_bytes()
+    generate(home)
+    ordinary = home.parent / "report.html"
+    original = ordinary.read_bytes()
+    titles = home / "session_index.jsonl"
+    title = "secret-title </script><script>alert(1)</script>"
+    titles.write_text('{"id":"secret-id","thread_name":"old title"}\n'
+                      '{"id":"unrelated","thread_name":"not included"}\n'
+                      + json.dumps({"id": "secret-id", "thread_name": title}) + "\nbroken")
+
+    def private():
+        result = subprocess.run(
+            [Path(sys.executable).with_name("pitwall"), "report", "--home", home,
+             "--show-names"], cwd=home.parent, capture_output=True, text=True, check=True,
+        )
+        assert "secret" not in result.stdout + result.stderr
+        html = (home.parent / "pitwall-report-private.html").read_text()
+        assert title not in html
+        data = html.split('<script id="snapshot" type="application/json">')[1].split("</script>")[0]
+        assert "not included" not in data and "/private/" not in data and "secret-id" not in data
+        return json.loads(data)["names"]
+
+    names = private()
+    assert list(names["sessions"].values()) == [title]
+    assert list(names["projects"].values()) == ["secret-project"]
+    titles.write_text('{"id":"secret-id","thread_name":"renamed"}\n')
+    assert list(private()["sessions"].values()) == ["renamed"]
+    titles.unlink()
+    assert private()["sessions"] == {}
+    assert original == ordinary.read_bytes()
+    assert index_path(home).read_bytes() == db
+    assert b"secret" not in db
+    assert "names" not in generate(home)
+
+
+def test_same_folder_names_do_not_merge_projects(home):
+    from backports import zstd
+
+    from pitwall.report import _snapshot
+
+    first = session(home, "one", [(12, "a", None, 500)], cwd="/work/demo")
+    archive = home / "archived_sessions"
+    archive.mkdir()
+    (archive / "one.jsonl.zst").write_bytes(zstd.compress(first.read_bytes()))
+    first.unlink()
+    session(home, "two", [(12, "b", None, 700)], cwd="/other/demo")
+    reindex(home)
+    data = _snapshot(home, show_names=True)
+    assert list(data["names"]["projects"].values()) == ["demo", "demo"]
+    assert len({row["project"] for row in data["rows"]}) == 2

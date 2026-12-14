@@ -49,6 +49,10 @@ th{background:#f7f9fb;font-weight:600;color:var(--muted);font-size:12px}
 td:first-child,th:first-child{text-align:left;padding-left:22px}
 td:last-child,th:last-child{padding-right:22px}
 td button{background:transparent;font-weight:600}
+.session button,.session td:nth-child(2){max-width:260px;white-space:normal;overflow-wrap:anywhere;vertical-align:middle}
+.session small{display:block;font-size:11px;margin-top:3px}
+.session td:first-child small{padding-left:17px}
+#project{max-width:min(250px,80vw)}
 td button::before{content:"›";display:inline-block;width:17px;font-size:17px;line-height:1;color:var(--teal)}
 td button[aria-expanded=true]::before{transform:rotate(90deg);transform-origin:30% 50%}
 tr.session:hover,tr.open{background:var(--wash)}

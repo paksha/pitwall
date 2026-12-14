@@ -45,8 +45,10 @@ def main() -> int:
         command = commands.add_parser(action.__name__, help=help_text)
         command.set_defaults(action=action)
         if action is report:
-            command.add_argument("--output", type=Path, default=Path("pitwall-report.html"),
-                                 help="Output HTML file (default: pitwall-report.html)")
+            command.add_argument("--show-names", action="store_true",
+                                 help="Embed local session titles and project folder names")
+            command.add_argument("--output", type=Path,
+                                 help="HTML file (default: pitwall-report[-private].html)")
         command.add_argument(
             "--home", type=Path, default=os.getenv("CODEX_HOME") or "~/.codex",
             help="Codex home directory (default: CODEX_HOME or ~/.codex)",
@@ -58,7 +60,8 @@ def main() -> int:
         parser.error("Cannot expand the supplied home directory.")
     try:
         if args.action is report:
-            return report(home, args.output)
+            default = "pitwall-report-private.html" if args.show_names else "pitwall-report.html"
+            return report(home, args.output or Path(default), show_names=args.show_names)
         return args.action(home)
     except duckdb.Error:
         if args.action in (usage, report):

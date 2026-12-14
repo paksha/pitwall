@@ -60,7 +60,7 @@ CREATE TABLE accounting_issues (
 """
 
 
-def _key(text: str | None) -> str | None:
+def metadata_key(text: str | None) -> str | None:
     if text is None:
         return None
     return hashlib.sha256(text.encode("utf-8", errors="surrogatepass")).hexdigest()
@@ -68,7 +68,7 @@ def _key(text: str | None) -> str | None:
 
 def index_path(home: Path) -> Path:
     directory = Path(os.getenv("PITWALL_INDEX_DIR") or "~/.cache/pitwall").expanduser()
-    return directory / f"{_key(str(home.resolve()))}.duckdb"
+    return directory / f"{metadata_key(str(home.resolve()))}.duckdb"
 
 
 def _model(name: str | None) -> str | None:
@@ -78,7 +78,7 @@ def _model(name: str | None) -> str | None:
         r"(?:-(?:codex|mini|nano|pro|max|sol|luna|astra|terra|\d+))*", name
     ):
         return name
-    return _key(name)
+    return metadata_key(name)
 
 
 def _time(value: str | None) -> str | None:
@@ -103,7 +103,7 @@ def snapshot_time(con: duckdb.DuckDBPyConnection) -> str:
 
 
 def _insert_session(con: duckdb.DuckDBPyConnection, ledger: Ledger, project: str | None) -> None:
-    key = _key(ledger.session)
+    key = metadata_key(ledger.session)
     coverage = "partial" if ledger.issues else "measured"
     version = ledger.version or ""
     if not re.fullmatch(r"\d+\.\d+\.\d+(?:-(?:alpha|beta|rc)(?:\.\d+)*)?", version):
@@ -118,7 +118,7 @@ def _insert_session(con: duckdb.DuckDBPyConnection, ledger: Ledger, project: str
         parameters = []
         for row in batch:
             parameters.extend((
-                key, row.line, _key(row.turn), _key(row.response), _model(row.model),
+                key, row.line, metadata_key(row.turn), metadata_key(row.response), _model(row.model),
                 row.attribution, _time(row.timestamp), row.kind,
                 row.tokens.input, row.tokens.cached, row.tokens.output,
             ))
@@ -131,7 +131,7 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
     files = []
     for source in discover(home):
         session = parse(source)
-        files.append((_key(str(source.path.relative_to(home))), _key(session.id),
+        files.append((metadata_key(str(source.path.relative_to(home))), metadata_key(session.id),
                       source.archived, source.compressed, source.path.stat().st_size))
         if session.id is None:
             continue

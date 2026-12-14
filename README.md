@@ -16,6 +16,16 @@ so it works offline. Use `--output name.html` to choose a different file.
 Keep the HTML private. It contains the entire measurement history even
 when the screen shows one week. Git ignores the default filename.
 
+For a named report, run `uv run pitwall report --show-names`. This writes
+`pitwall-report-private.html` and leaves the default report unchanged.
+Titles come from the latest valid entries in `session_index.jsonl`. Project
+labels use only the directory name from each session header. Missing names
+fall back to aliases. Rerun the command after a rename without reindexing.
+
+**The private HTML embeds names for all indexed measurements.** Titles can
+include sensitive text. Neither lookup writes names to DuckDB. Git ignores
+both default filenames. Keep custom output files out of version control.
+
 1. Start with the seven UTC calendar days ending on the index date.
    Choose **All history** to compare totals with `pitwall usage`.
 2. Filter by project or model. A project alias represents the initial

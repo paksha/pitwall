@@ -1,6 +1,8 @@
 "use strict";
 const $ = id => document.getElementById(id);
-const {rows, coverage, indexed} = JSON.parse($("snapshot").textContent);
+const {rows, coverage, indexed, names} = JSON.parse($("snapshot").textContent);
+// Use aliases for grouping and selection even when two names are identical.
+const projectLabel = key => names?.projects[key] || key;
 const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
 const rate = t => t.input ? (100 * t.cached / t.input).toFixed(2) + "%" : "—";
 const metrics = ["uncached", "cached", "output", "total"];
@@ -126,7 +128,8 @@ function detail(entries) {
 function summary({name, entries, t}, level) {
   const session = level === "session";
   const row = element("tr", null, level);
-  const title = session ? "Session " + name : name == null ? "Unknown turn" : "Turn " + name;
+  const label = session && names?.sessions[name];
+  const title = session ? label || "Session " + name : name == null ? "Unknown turn" : "Turn " + name;
   const toggle = element("button", title);
   toggle.setAttribute("aria-expanded", "false");
   const first = row.insertCell();
@@ -134,7 +137,13 @@ function summary({name, entries, t}, level) {
   if (session && entries[0].coverage === "partial") {
     first.append(" ", element("span", "Partial", "badge"));
   }
-  row.insertCell().textContent = session ? entries[0].project : "";
+  if (label) first.append(element("small", "Session " + name));
+  const project = row.insertCell();
+  if (session) {
+    const key = entries[0].project;
+    project.textContent = projectLabel(key);
+    if (names?.projects[key]) project.append(element("small", key));
+  }
   row.insertCell().textContent = t.day || "Unknown";
   row.insertCell().textContent = fmt(t.requests);
   for (const key of metrics) {
@@ -186,12 +195,19 @@ function period() {
   render();
 }
 
-$("stamp").textContent = "Indexed " + indexed;
+$("stamp").textContent = (names ? "Private · " : "") + "Indexed " + indexed;
+if (names) document.title = "Private · " + document.title;
 $("coverage").textContent = coverage.usable + " of " + coverage.sessions +
   " sessions with usage · " + coverage.partial + " partial";
 for (const key of ["model", "project"]) {
   $(key).add(new Option("All " + key + "s", ""));
-  for (const name of [...new Set(rows.map(r => r[key]))].sort()) $(key).add(new Option(name, name));
+  const options = [...new Set(rows.map(r => r[key]))].map(value => {
+    const label = key === "project" && names?.projects[value]
+      ? projectLabel(value) + " · " + value : value;
+    return {label, value};
+  });
+  options.sort((a, b) => a.label.localeCompare(b.label));
+  for (const {label, value} of options) $(key).add(new Option(label, value));
   $(key).onchange = render;
 }
 $("from").onchange = $("to").onchange = () => { $("period").value = "custom"; render(); };

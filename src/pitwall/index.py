@@ -195,8 +195,8 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
         con.executemany("INSERT INTO source_files VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", files)
 
 
-def reindex(home: Path) -> int:
-    path = index_path(home)
+def reindex(home: Path, *, database: Path | None = None) -> int:
+    path = database or index_path(home)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with duckdb.connect(str(path)) as con:
         con.execute("BEGIN TRANSACTION")

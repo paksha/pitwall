@@ -1,6 +1,6 @@
 # Pitwall implementation roadmap
 
-**Milestone 2 is complete.** Import health and privacy checks are ready for review.
+**Milestone 2 is complete.** Both parts of milestone 3’s release preparation are ready for review.
 
 The goal is to explain where a Codex turn spent time and tokens, with
 evidence for each measurement. See [the design](DESIGN.md) for the data
@@ -38,8 +38,8 @@ See [usage coverage](README.md#token-usage) for the conservative counting rules.
 
 | PR | Deliverable | Acceptance test | Status |
 | --- | --- | --- | --- |
-| 6a | Compatibility and privacy | Inject an unknown event, a missing counter, a partial final line and a fake secret. Flag gaps, recover after append and keep the secret out of reports and exports. | Ready for review |
-| 6b | Offline demo and CI | Build a wheel and generate a synthetic report without real logs. | Planned |
+| 6a | Compatibility and privacy | Inject an unknown event, a missing counter, a partial final line and a fake secret. Flag gaps, recover after append and keep the secret out of reports and exports. | [PR 6](https://github.com/paksha/pitwall/pull/6) |
+| 6b | Offline demo and CI | Build a wheel and generate a synthetic report without real logs. | Ready for review |
 | 7 | Controlled study of test output | Compare full logs with failure summaries across repeated paired runs. Publish reproduction steps, raw counts, uncached input, cache rate, elapsed time, tool calls, task success and caveats. | Planned |
 
 ## PR 1 scope

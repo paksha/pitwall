@@ -194,6 +194,38 @@ Cache rate: 80.00%
   denominator yields an unknown rate. Reasoning tokens are included in
   output and never added separately.
 
+## Historical API cost estimates
+
+Run `uv run --locked pitwall usage` or regenerate the offline report and
+select **Est. API cost (USD)**. Pricing runs on the reconciled index at
+read time. Updating rates requires regenerating HTML only.
+
+Pitwall estimates the standard OpenAI text API equivalent of measured usage.
+For the example above, GPT-5 at $1.25 per million uncached input, $0.125
+per million cached input and $10 per million output would cost
+`(200 × 1.25 + 800 × 0.125 + 100 × 10) / 1,000,000 = $0.00135`.
+Each row is priced in integer nanodollars before aggregation.
+
+- The [offline catalog](src/pitwall/pricing.py) matches exact model IDs
+  and UTC measurement days. Dates come from the [API changelog](https://developers.openai.com/api/docs/changelog)
+  and standard rates from [OpenAI pricing](https://developers.openai.com/api/docs/pricing)
+  and individual [model cards](https://developers.openai.com/api/docs/models).
+  Rates reviewed December 15, 2026 carry forward until superseded.
+  We assume published rates applied from launch unless a change is known.
+  For [GPT-5.6 Sol](https://community.openai.com/t/1391726), the estimate
+  assumes promotional rates from August 21 through November 29, 2026
+  inclusive, using whole UTC days.
+- For eligible models, responses above 272,000 input tokens use twice
+  the input and cached rates and 1.5 times the output rate on the whole
+  response. This approximates session-wide tiers per request. Large
+  counter deltas with ambiguous request boundaries remain unpriced.
+- Unknown models, missing dates and dates before a model's first rate
+  have no estimate. A dash means unpriced and an asterisk marks a partial
+  subtotal. The coverage line counts priced tokens, including the subset
+  attributed to inferred models. This is separate from import coverage.
+- Actual Codex subscriptions, credits, cache-write premiums, service tiers,
+  tool charges, discounts and taxes are outside this estimate.
+
 ## Index behavior
 
 A full rebuild streams raw lines, retains normalized observations in memory

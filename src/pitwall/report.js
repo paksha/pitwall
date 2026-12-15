@@ -5,7 +5,12 @@ const {rows, coverage, indexed, names, timings, health, demo} = JSON.parse($("sn
 const projectLabel = key => names?.projects[key] || key;
 const fmt = n => n == null ? "—" : n.toLocaleString("en-US");
 const rate = t => t.input ? (100 * t.cached / t.input).toFixed(2) + "%" : "—";
-const metrics = ["uncached", "cached", "output", "total"];
+const metrics = ["uncached", "cached", "output", "total", "cost"];
+const money = usd => usd == null ? "—" : usd > 0 && usd < 0.000001 ? "<$0.000001"
+  : usd.toLocaleString("en-US", {style: "currency", currency: "USD",
+                               maximumFractionDigits: usd < 1 ? 6 : 2});
+const display = (t, key) => key === "cost" ?
+  money(t.cost) + (t.cost != null && t.priced < t.total ? "*" : "") : fmt(t[key]);
 
 function element(tag, text, cls) {
   const node = document.createElement(tag);
@@ -16,13 +21,21 @@ function element(tag, text, cls) {
 
 function sum(items) {
   const t = {input: 0, cached: 0, output: 0, requests: 0, day: ""};
+  let nanos = null;
+  t.priced = t.inferred = 0;
   for (const r of items) {
+    if (r.cost_nusd != null) {
+      nanos = (nanos ?? 0) + r.cost_nusd;
+      t.priced += r.input + r.output;
+      if (r.attribution === "inferred") t.inferred += r.input + r.output;
+    }
     t.input += r.input;
     t.cached += r.cached;
     t.output += r.output;
     if (r.method === "response") t.requests++;
     if (r.day > t.day) t.day = r.day;
   }
+  t.cost = nanos == null ? null : nanos / 1e9;
   t.total = t.input + t.output;
   t.uncached = t.input - t.cached;
   return t;
@@ -36,13 +49,17 @@ function groups(items, key) {
   }
   const metric = $("metric").value;
   return Array.from(map, ([name, entries]) => ({name, entries, t: sum(entries)}))
-    .sort((a, b) => b.t[metric] - a.t[metric]);
+    .sort((a, b) => (b.t[metric] ?? -1) - (a.t[metric] ?? -1));
 }
 
 function showStats(items) {
   const t = sum(items);
   const stats = [["Uncached input", t.uncached], ["Output", t.output],
-                 ["Total processed", t.total], ["Input cache rate", rate(t)]];
+                 ["Total processed", t.total], ["Input cache rate", rate(t)],
+                 ["Est. API subtotal", display(t, "cost")]];
+  $("pricing").textContent = "Priced " + fmt(t.priced) + " of " + fmt(t.total) +
+    " tokens (" + fmt(t.inferred) + " with inferred model). Standard USD rates by UTC date. " +
+    "Excludes cache-write premiums, tools and subscriptions. * Partial subtotal. — Unpriced.";
   $("stats").replaceChildren(...stats.map(([label, value]) => {
     const box = element("div");
     box.append(element("span", label), element("strong", items.length ? fmt(value) : "—"));
@@ -69,11 +86,13 @@ function showChart(items, metric) {
   Plotly.react(plot, [{
     type: "bar", x: days.map(d => d.name), y: days.map(d => d.t[metric]),
     width: 64000000, marker: {color: "#00877b", cornerradius: 4},
-    hovertemplate: "%{x|%b %d, %Y}<br>%{y:,d} tokens<extra></extra>"
+    text: days.map(d => display(d.t, metric)),
+    textposition: "none",
+    hovertemplate: "%{x|%b %d, %Y}<br>%{text}" + (metric === "cost" ? "" : " tokens") + "<extra></extra>"
   }], {
     margin: {l: 55, r: 20, b: 46, t: 12}, showlegend: false,
     xaxis: {...axis, range, type: "date", tickformat: "%b %d", ...ticks, showgrid: false},
-    yaxis: {...axis, gridcolor: "#e4ebee", rangemode: "tozero", tickformat: "~s", nticks: 5},
+    yaxis: {...axis, tickprefix: metric === "cost" ? "$" : "", gridcolor: "#e4ebee", rangemode: "tozero", tickformat: "~s", nticks: 5},
     font: {family: "system-ui"}
   }, {responsive: true, displayModeBar: false});
 }
@@ -87,7 +106,7 @@ function showModels(items, metric) {
   for (const {name, t} of groups(items, "model")) {
     const button = element("button", null, "model");
     const label = element("div", null, "row");
-    label.append(element("span", name), element("b", fmt(t[metric])));
+    label.append(element("span", name), element("b", display(t, metric)));
     const track = element("span", null, "track");
     const fill = element("span", null, "fill");
     fill.style.width = (total ? 100 * t[metric] / total : 0) + "%";
@@ -183,11 +202,11 @@ function timeline(turn) {
 function detail(entries) {
   const row = element("tr", null, "detail");
   const cell = row.insertCell();
-  cell.colSpan = 9;
+  cell.colSpan = 10;
   const table = element("table");
   const head = table.createTHead().insertRow();
   for (const label of ["Source line", "Time (UTC)", "Model", "Attribution", "Method",
-                       "Input", "Cached", "Uncached", "Output", "Total"]) {
+                       "Input", "Cached", "Uncached", "Output", "Total", "Est. USD"]) {
     head.append(element("th", label));
   }
   const body = table.createTBody();
@@ -196,7 +215,7 @@ function detail(entries) {
     for (const value of [r.line, r.day ? r.day + " " + r.clock : "Unknown", r.model,
                          r.attribution, r.method === "response" ? "Response" : "Counter delta",
                          fmt(r.input), fmt(r.cached), fmt(r.input - r.cached), fmt(r.output),
-                         fmt(r.input + r.output)]) {
+                         fmt(r.input + r.output), money(r.cost_nusd == null ? null : r.cost_nusd / 1e9)]) {
       tr.insertCell().textContent = value;
     }
   }
@@ -231,7 +250,7 @@ function summary({name, entries, t}, level) {
   row.insertCell().textContent = t.day || "Unknown";
   row.insertCell().textContent = fmt(t.requests);
   for (const key of metrics) {
-    row.append(element("td", fmt(t[key]), key === $("metric").value ? "active" : ""));
+    row.append(element("td", display(t, key), key === $("metric").value ? "active" : ""));
   }
   row.insertCell().textContent = rate(t);
   toggle.onclick = () => {

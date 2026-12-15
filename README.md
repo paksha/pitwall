@@ -1,6 +1,10 @@
 **Pitwall** — Building a local-first observability platform for AI coding agents that reconstructs execution timelines and analyzes token consumption, context caching, and tool latency across sessions.
 
-[Design](DESIGN.md) · [Implementation roadmap](ROADMAP.md)
+[Architecture](DESIGN.md) · [Trace analysis](FINDINGS.md)
+
+In one observed turn, 69 tool intervals added up to nearly 69 minutes
+even though the turn lasted just over 30 minutes. The trace analysis
+explains the overlap and examines how incomplete telemetry affects cache statistics.
 
 ## Try Pitwall with synthetic data
 

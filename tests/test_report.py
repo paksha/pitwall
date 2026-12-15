@@ -156,3 +156,16 @@ def test_same_folder_names_do_not_merge_projects(home):
     data = _snapshot(home, show_names=True)
     assert list(data["names"]["projects"].values()) == ["demo", "demo"]
     assert len({row["project"] for row in data["rows"]}) == 2
+
+
+def test_report_and_cli_price_the_same_snapshot(home, capsys):
+    from pitwall.usage import usage
+
+    session(home, "secret-a", [(12, "a", "gpt-5", 500), (0, "b", "gpt-5", 700)])
+    reindex(home)
+    rows = generate(home)["rows"]
+    assert [r["cost_nusd"] for r in rows] == [612_500, None]
+    usage(home)
+    output = capsys.readouterr().out
+    assert "$0.000612500" in output
+    assert "Priced tokens: 510 of 1220" in output

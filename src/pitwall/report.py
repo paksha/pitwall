@@ -9,6 +9,7 @@ import duckdb
 
 from .codex import project_names, session_titles
 from .index import INDEX_VERSION, index_path, metadata_key, snapshot_time
+from .pricing import estimate_nusd
 
 # Rank turns before filtering so a turn keeps its number across model/date views.
 # A single sessions join preserves one row per reconciled measurement.
@@ -111,6 +112,10 @@ def _snapshot(home: Path, show_names: bool = False, *, database: Path | None = N
         columns = [c[0] for c in result.description]
         rows = [dict(zip(columns, row, strict=True)) for row in result.fetchall()]
         timings = _timings(con, rows)
+    for row in rows:
+        row["cost_nusd"] = estimate_nusd(
+            row["model"], row["day"], row["method"], row["input"], row["cached"], row["output"]
+        )
     projects = _aliases(rows, "project", "Project ", 6)
     titles = _aliases(rows, "session", "", 8)
     _aliases(rows, "model", "Model ", 6)

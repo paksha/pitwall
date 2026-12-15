@@ -15,7 +15,7 @@ from .discovery import discover
 from .models import Ledger, Session
 
 # Bump when either the schema or the interpretation of a measurement changes.
-INDEX_VERSION = 3
+INDEX_VERSION = 4
 
 _SCHEMA = """
 DROP TABLE IF EXISTS tool_spans;
@@ -38,7 +38,11 @@ CREATE TABLE source_files (
     session_id VARCHAR REFERENCES sessions(session_id),
     archived BOOLEAN NOT NULL,
     compressed BOOLEAN NOT NULL,
-    size_bytes BIGINT NOT NULL
+    size_bytes BIGINT NOT NULL,
+    unknown_events BIGINT NOT NULL,
+    malformed BIGINT NOT NULL,
+    pending BIGINT NOT NULL,
+    rejected BIGINT NOT NULL
 );
 CREATE TABLE token_usage (
     session_id VARCHAR REFERENCES sessions(session_id),
@@ -167,7 +171,9 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
     for source in discover(home):
         session = parse(source)
         files.append((metadata_key(str(source.path.relative_to(home))), metadata_key(session.id),
-                      source.archived, source.compressed, source.path.stat().st_size))
+                      source.archived, source.compressed, source.path.stat().st_size,
+                      session.health.unknown, session.health.malformed,
+                      session.health.pending, session.health.rejected))
         if session.id is None:
             continue
         if session.id not in sessions:
@@ -186,7 +192,7 @@ def _load(con: duckdb.DuckDBPyConnection, home: Path) -> None:
         if key not in conflicts and key not in timing_conflicts:
             _insert_timings(con, session)
     if files:
-        con.executemany("INSERT INTO source_files VALUES (?, ?, ?, ?, ?)", files)
+        con.executemany("INSERT INTO source_files VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", files)
 
 
 def reindex(home: Path) -> int:

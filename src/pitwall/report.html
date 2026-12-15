@@ -83,12 +83,20 @@ footer{padding-top:18px;color:var(--muted);font-size:12px}
 .interval{position:relative;background:repeating-linear-gradient(90deg,#dce3e8 0 1px,transparent 1px 25%);height:18px;color:var(--muted)}
 .bar{position:absolute;top:1px;height:16px;border-radius:3px;background:var(--teal);min-width:2px}
 .bar.other{background:#536ab2}
+#health{margin-top:12px;padding:12px 18px}
+#health summary{cursor:pointer;font-weight:600}
+#health .breakdown{display:grid;grid-template-columns:repeat(auto-fit,minmax(245px,1fr));gap:24px;margin-top:14px}
+#health .row{padding:5px 0;border-bottom:1px solid var(--line)}
 </style>
 </head>
 <body>
 <header><div class="mast"><div class="brand"><i class="mark"></i>Pitwall</div><span id="stamp"></span></div></header>
 <main>
 <div class="row"><h1>Token usage</h1><span class="sub" id="coverage"></span></div>
+<details class="panel" id="health">
+<summary>Import health</summary>
+<div class="breakdown"></div>
+</details>
 <div class="filters">
 <label>Period<select id="period"><option value="week">Last 7 days</option><option value="all">All history</option><option value="custom">Custom dates</option></select></label>
 <label>From (UTC)<input type="date" id="from"></label>

@@ -40,6 +40,20 @@ a turn ID are grouped under **Unknown turn**. Undated measurements appear
 in All history and are omitted from the daily chart. Partial sessions
 contribute only their usable measurements. Run both commands again to refresh.
 
+## Import health
+
+Expand **Import health** to inspect the latest committed snapshot. Reindex
+once after upgrading to index v4. The panel covers all files regardless of
+dashboard filters. It counts unknown top-level and event message types,
+malformed lines, pending writes and rejected primary usage records per
+physical file. Archived copies contribute to these counts. Unfamiliar extra
+fields are ignored. Only counts are stored for unknown events.
+
+Accounting diagnostics count distinct sessions per issue. A session can
+have several issues, including disagreement between valid counters.
+Rerun `pitwall reindex` after a pending write finishes. If a file prevents
+a refresh, use `pitwall inventory` to inspect the live inputs.
+
 ## Turn timeline
 
 Expand a session and a turn. Select a tool row to inspect its source line,

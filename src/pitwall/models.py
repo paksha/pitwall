@@ -52,7 +52,16 @@ class Observation:
 
 
 @dataclass
+class ImportHealth:
+    unknown: int = 0
+    malformed: int = 0
+    pending: int = 0
+    rejected: int = 0
+
+
+@dataclass
 class Session:
+    health: ImportHealth = field(default_factory=ImportHealth, compare=False, kw_only=True)
     id: str | None = None
     version: str | None = None
     project_id: str | None = None

@@ -1,0 +1,3 @@
+{"type":"session_meta","payload":{"id":"legacy","cli_version":"0.126.0-alpha.8"}}
+{"type":"event_msg","payload":{"type":"task_started","turn_id":"one"}}
+{"type":"event_msg","payload":{"type":"token_count","info":{"total_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":100},"last_token_usage":{"input_tokens":1000,"cached_input_tokens":800,"output_tokens":100}}}}

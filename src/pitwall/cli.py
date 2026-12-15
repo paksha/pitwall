@@ -6,6 +6,7 @@ from pathlib import Path
 
 import duckdb
 
+from .demo import demo
 from .discovery import discover
 from .index import reindex
 from .reader import UnreadableFile, read_lines
@@ -36,6 +37,9 @@ def inventory(home: Path) -> int:
 def main() -> int:
     parser = argparse.ArgumentParser(prog="pitwall")
     commands = parser.add_subparsers(required=True)
+    example = commands.add_parser("demo", help="Build an offline report from synthetic sessions")
+    example.add_argument("--output", type=Path, default=Path("pitwall-demo.html"))
+    example.set_defaults(action=demo)
     for action, help_text in (
         (inventory, "Scan local Codex files read-only"),
         (reindex, "Rebuild the local DuckDB index from Codex files"),
@@ -54,6 +58,12 @@ def main() -> int:
             help="Codex home directory (default: CODEX_HOME or ~/.codex)",
         )
     args = parser.parse_args()
+    if args.action is demo:
+        try:
+            return demo(args.output)
+        except (duckdb.Error, OSError, UnreadableFile):
+            print("Cannot build demo. Check temporary storage and --output.", file=sys.stderr)
+            return 1
     try:
         home = args.home.expanduser()
     except RuntimeError:

@@ -99,8 +99,8 @@ def _health(con):
     }
 
 
-def _snapshot(home: Path, show_names: bool = False) -> dict:
-    with duckdb.connect(str(index_path(home)), read_only=True) as con:
+def _snapshot(home: Path, show_names: bool = False, *, database: Path | None = None) -> dict:
+    with duckdb.connect(str(database or index_path(home)), read_only=True) as con:
         indexed = snapshot_time(con)
         health = _health(con)
         sessions, usable, partial = con.execute("""
@@ -126,9 +126,12 @@ def _snapshot(home: Path, show_names: bool = False) -> dict:
 
 
 def report(home: Path, output: Path, *, show_names: bool = False) -> int:
+    return write_report(_snapshot(home, show_names), output)
+
+
+def write_report(data: dict, output: Path) -> int:
     from plotly.offline import get_plotlyjs
 
-    data = _snapshot(home, show_names)
     # HTML parses script end tags even inside application/json.
     payload = json.dumps(data, separators=(",", ":")).replace("<", r"\u003c")
     assets = Path(__file__).parent
@@ -136,7 +139,9 @@ def report(home: Path, output: Path, *, show_names: bool = False) -> int:
     parts = {"plotly": get_plotlyjs(), "data": payload,
              "js": (assets / "report.js").read_text(encoding="utf-8")}
     html = re.sub(r"@@(plotly|data|js)@@", lambda m: parts[m[1]], template)
-    if show_names:
+    if data.get("demo"):
+        html = html.replace("<!-- Pitwall report -->", "<!-- Pitwall demo -->", 1)
+    elif "names" in data:
         if output.name.lower() == "pitwall-report.html":
             raise OSError
         html = html.replace("<!-- Pitwall report -->", "<!-- Pitwall private report -->", 1)
